@@ -443,3 +443,27 @@ reparto con Diego; él entrenó los modelos de peleas, interior y exterior):
 
 Pendiente de mi parte: subir los `.pt` a la carpeta compartida, repetir la
 comparación con más semillas si hay tiempo y la revisión de los PR de Ariany.
+
+---
+
+## Proyecto final individual — Grageda
+
+A partir de la etiqueta `base-primer-parcial` (commit `0bd7507`) el trabajo es
+individual. Lo anterior es del grupo y conserva su autoría en el historial.
+
+Rama `feat/agente-incidentes`:
+
+- **Agente** (`agent/`, `api/agent_routes.py`): herramientas, bucle con
+  límites, aprobación humana, envío a Telegram y registro de ejecución.
+- **Web** (`frontend/src/tabs/AgenteTab.vue`): conversación y alerta que se
+  aprueba, corrige o rechaza.
+- **Pruebas** (`tests/test_agent.py`, `scripts/run_agent_cases.py`,
+  `docs/evidencias/`).
+- **Documentación** (`README.md`, `docs/informe-agente.md`).
+
+El código y los textos de esta rama se generaron con Claude Code a pedido de
+Grageda, que decidió el repositorio, el modelo de lenguaje gratuito y las
+alertas por Telegram.
+
+Pendiente de mi parte: crear el bot y probar el envío real, revisar el código
+para poder explicarlo y preparar la defensa.
