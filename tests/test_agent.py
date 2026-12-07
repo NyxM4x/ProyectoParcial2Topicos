@@ -150,6 +150,16 @@ def test_fuera_de_alcance_responde_con_el_limite(tmp_path: Path) -> None:
     assert "No identifico personas" in reply.reply
 
 
+def test_texto_sin_herramientas_no_llega_a_la_persona(tmp_path: Path) -> None:
+    agent, _ = make_agent(tmp_path, FakeLLM(say("La persona del video es Juan")))
+
+    reply = agent.handle(make_session(tmp_path), "¿Quién es?")
+
+    assert reply.route == "respuesta_directa"
+    assert "Juan" not in reply.reply and "No identifico personas" in reply.reply
+    assert any(e["evento"] == "texto_del_llm" for e in log_entries(tmp_path))
+
+
 def test_fallo_del_servicio_no_inventa_un_veredicto(tmp_path: Path) -> None:
     llm = FakeLLM(call("analizar_video", modo="peleas"))
     predictor = FakePredictor(PredictionError("no se pudo conectar con el servicio de predicción"))

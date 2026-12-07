@@ -35,9 +35,10 @@ Reglas:
 
 Estado actual: {state}"""
 
-OUT_OF_SCOPE = ("Eso está fuera de lo que puedo hacer. Puedo analizar un video de seguridad, "
-                "explicar qué tan confiable es el clasificador y preparar una alerta para que "
-                "tú decidas si se envía. No identifico personas.")
+CAPABILITIES = ("Puedo analizar un video de seguridad, explicar qué tan confiable es el "
+                "clasificador y preparar una alerta para que tú decidas si se envía. "
+                "No identifico personas.")
+OUT_OF_SCOPE = f"Eso está fuera de lo que puedo hacer. {CAPABILITIES}"
 
 
 class AlertNotFound(LookupError):
@@ -237,9 +238,10 @@ class Agent:
                     return AgentReply("analisis", describe_analysis(analyzed), analysis=analyzed)
                 if metrics:
                     return AgentReply("metricas", describe_metrics(metrics))
-                return AgentReply("respuesta_directa",
-                                  answer.content or "No entendí la solicitud. Pídeme analizar "
-                                  "un video o pregúntame qué tan confiable es el clasificador.")
+                # Sin herramientas no hay datos que lo respalden: se responde
+                # con el alcance y el texto del modelo queda solo en el registro.
+                self.logbook.write(session.id, "texto_del_llm", texto=answer.content)
+                return AgentReply("respuesta_directa", CAPABILITIES)
 
             messages.append({
                 "role": "assistant",
