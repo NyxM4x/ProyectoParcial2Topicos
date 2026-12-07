@@ -1,0 +1,19 @@
+# Versiones probadas con Python 3.14 en Windows (CPU). requirements.txt fija
+# torch 2.3, que no tiene instalador para 3.13 ni 3.14.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+torch==2.15.0
+torchvision==0.29.2
+opencv-python==5.1.0.95
+numpy==2.5.4
+pandas==3.1.2
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+httpx==0.29.0
+python-dotenv==1.2.4
+scikit-learn==1.9.1
+scipy==1.18.1
+tqdm==4.70.1
+matplotlib==3.11.2
+pytest==9.2.0
