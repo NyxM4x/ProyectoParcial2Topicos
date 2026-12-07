@@ -17,6 +17,9 @@ alerta de Telegram que **solo se envía cuando una persona la aprueba**.
 Requisitos: Python, Node.js, [Ollama](https://ollama.com) y, para descargar los
 pesos desde la terminal, [GitHub CLI](https://cli.github.com).
 
+La instalación se probó desde un clon nuevo en Windows con Python 3.14 y
+Node 24. Con Python 3.10 a 3.12 no se probó para este proyecto final.
+
 ```bash
 git clone https://github.com/NyxM4x/ProyectoParcial2Topicos.git
 cd ProyectoParcial2Topicos
@@ -24,8 +27,9 @@ cd ProyectoParcial2Topicos
 python -m venv .venv
 .venv\Scripts\activate                    # Linux/macOS: source .venv/bin/activate
 
-pip install -r requirements.txt           # Python 3.10 a 3.12
+# Ejecutar solo UNA de las dos líneas, según la versión de Python
 pip install -r requirements-py314.txt     # Python 3.14
+# pip install -r requirements.txt         # Python 3.10 a 3.12
 
 # Pesos del clasificador (no están en git)
 gh release download modelos-2026-11-02 --repo ary10220/Security --dir artifacts --pattern "model_mobilenet_lstm.pt" --pattern "model_interior.pt" --pattern "model_exterior.pt"
