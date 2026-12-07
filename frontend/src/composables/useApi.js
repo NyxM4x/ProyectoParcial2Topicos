@@ -39,5 +39,20 @@ export function useApi() {
     },
     preprocessingDemo: (videoId) =>
       request(`/preprocessing_demo?video_id=${encodeURIComponent(videoId)}`),
+    agentStatus: () => request('/agent/status'),
+    // El video solo se envía cuando es nuevo: el backend lo recuerda por sesión.
+    agentChat: (message, sessionId, file) => {
+      const body = new FormData()
+      body.append('message', message)
+      if (sessionId) body.append('session_id', sessionId)
+      if (file) body.append('file', file)
+      return request('/agent/chat', { method: 'POST', body })
+    },
+    agentDecide: (alertId, sessionId, decision, text) =>
+      request(`/agent/alerts/${encodeURIComponent(alertId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId, decision, text }),
+      }),
   }
 }

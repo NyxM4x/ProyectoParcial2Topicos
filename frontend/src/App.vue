@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import ProductLanding from './ProductLanding.vue'
 import AnalizarTab from './tabs/AnalizarTab.vue'
+import AgenteTab from './tabs/AgenteTab.vue'
 import LoteTab from './tabs/LoteTab.vue'
 import MetricasTab from './tabs/MetricasTab.vue'
 import DatosTab from './tabs/DatosTab.vue'
@@ -10,7 +11,7 @@ import { useApi } from './composables/useApi.js'
 import './vigia.css'
 
 const tabs = [
-  ['analizar', 'Analizar'], ['lote', 'Lote'], ['metricas', 'Métricas'],
+  ['analizar', 'Analizar'], ['agente', 'Agente'], ['lote', 'Lote'], ['metricas', 'Métricas'],
   ['datos', 'Datos'], ['historial', 'Historial'],
 ]
 const readView = () => window.location.hash.slice(1) || 'inicio'
@@ -59,7 +60,8 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
       </div>
       <nav class="app-tabs" aria-label="Herramientas"><a v-for="([key,label], index) in tabs" :key="key" :href="'#'+key" :aria-current="view === key ? 'page' : undefined"><small>0{{ index+1 }}</small>{{ label }}</a></nav>
       <AnalizarTab v-show="view === 'analizar'" v-model:mode="selectedMode" :modes="modes" :model-ready="ready" :mode-detail="currentMode?.detail || ''"/>
-      <LoteTab v-show="view === 'lote'" v-model:mode="selectedMode" :modes="modes" :model-ready="ready" :mode-detail="currentMode?.detail || ''"/>
+      <AgenteTab v-show="view === 'agente'"/>
+      <LoteTab v-show="view === 'lote'"v-model:mode="selectedMode" :modes="modes" :model-ready="ready" :mode-detail="currentMode?.detail || ''"/>
       <MetricasTab v-show="view === 'metricas'"/><DatosTab v-show="view === 'datos'"/><HistorialTab v-show="view === 'historial'"/>
     </div>
   </main>
