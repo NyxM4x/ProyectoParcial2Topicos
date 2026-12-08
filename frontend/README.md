@@ -1,6 +1,8 @@
 # Frontend (Vue 3 + Vite)
 
-Dashboard con cinco pestañas: Analizar, Lote, Métricas, Datos e Historial. La API FastAPI debe estar iniciada en `localhost:8000`.
+Dashboard con seis pestañas: Analizar, Agente, Lote, Métricas, Datos e Historial. La API FastAPI debe estar iniciada en `localhost:8000`.
+
+La pestaña Agente (`src/tabs/AgenteTab.vue`, en `http://localhost:5173/#agente`) permite conversar con el agente, adjuntar un video y aprobar, corregir o rechazar la alerta que proponga. Además de la API necesita el modelo de lenguaje; la instalación está en el [README principal](../README.md).
 
 ## Cómo correrlo
 
@@ -47,6 +49,8 @@ El cliente del dashboard está en `src/composables/useApi.js`.
 `POST /predict/batch` (multipart, campo repetido `files`): acepta hasta 20 videos y devuelve un resultado o un error por archivo.
 
 `GET /health` informa si hay un checkpoint cargado. `GET /preprocessing_demo?video_id=...` devuelve los 16 frames del video analizado.
+
+La pestaña Agente usa `GET /agent/status`, `POST /agent/chat` y `POST /agent/alerts/{id}`.
 
 ## Pendiente (no definido por el plan o el equipo)
 
