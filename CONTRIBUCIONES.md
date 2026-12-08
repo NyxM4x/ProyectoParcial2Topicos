@@ -459,14 +459,16 @@ Rama `feat/agente-incidentes`:
   aprueba, corrige o rechaza.
 - **Pruebas** (`tests/test_agent.py`, `scripts/run_agent_cases.py`,
   `docs/evidencias/`).
-- **Documentación** (`README.md`, `docs/informe-agente.md`).
+- **Documentación** (`README.md` y el informe del agente, hoy
+  `docs/Informe_Agente_Grageda.docx`).
 
 El código y los textos de esta rama se generaron con Claude Code a pedido de
 Grageda, que decidió el repositorio, el modelo de lenguaje gratuito y las
 alertas por Telegram.
 
 El 8 de diciembre creé el bot y probé el envío real: aprobé una alerta y llegó
-a Telegram.
+a Telegram. El mismo día repetí la prueba con la captura en la alerta y llegó
+como foto con el texto al pie.
 
 Rama `feat/vigilancia-camaras`:
 

@@ -11,10 +11,11 @@ cámara, que el agente analiza solo.
 - **Versión base:** [`ary10220/Security`](https://github.com/ary10220/Security),
   rama `main`, commit `0bd7507` (etiqueta `base-primer-parcial` en este
   repositorio). Ese trabajo fue grupal; su autoría se conserva en el historial.
-- **Informe del agente:** [`docs/informe-agente.md`](docs/informe-agente.md)
-  (diagrama, patrones, pruebas y uso de IA). Versión entregable en Word:
-  [`docs/Informe_Agente_Grageda.docx`](docs/Informe_Agente_Grageda.docx).
-- **Informe del clasificador:** [`docs/informe.md`](docs/informe.md).
+- **Informe oficial del proyecto final:**
+  [`docs/Informe_Agente_Grageda.docx`](docs/Informe_Agente_Grageda.docx)
+  (caso de uso, patrones, diagrama, pruebas, limitaciones y uso de IA).
+- **Informe del primer parcial (solo el clasificador):**
+  [`docs/informe.md`](docs/informe.md).
 
 ## Instalación
 
