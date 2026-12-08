@@ -127,8 +127,16 @@ function reset() {
           <p>{{ turn.reply }}</p>
 
           <div v-if="turn.alert" class="alert-box">
+            <figure v-if="turn.alert.image" class="capture">
+              <img :src="'data:image/jpeg;base64,' + turn.alert.image"
+                alt="Captura del tramo con mayor puntuación" />
+              <figcaption v-if="turn.alert.status === 'pendiente'" class="muted">
+                Si apruebas, esta imagen se envía a Telegram junto con el mensaje.
+              </figcaption>
+            </figure>
             <label :for="'alert-' + index">Mensaje para Telegram (puedes corregirlo)</label>
-            <textarea :id="'alert-' + index" v-model="turn.draft" rows="7" maxlength="1500"
+            <textarea :id="'alert-' + index" v-model="turn.draft" rows="9"
+              :maxlength="turn.alert.image ? 1000 : 1500"
               :disabled="turn.alert.status !== 'pendiente'" />
             <div v-if="turn.alert.status === 'pendiente'" class="actions">
               <button type="button" class="button" :disabled="turn.deciding || !turn.draft.trim()"
@@ -173,6 +181,8 @@ function reset() {
 .answer, .composer, .alert-box { display: grid; gap: 10px; }
 .answer p { margin: 0; }
 .alert-box { border-top: 1px solid var(--border); padding-top: 12px; }
+.capture { margin: 0; display: grid; gap: 4px; }
+.capture img { width: 100%; max-width: 480px; border-radius: 8px; }
 textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1px solid var(--border); border-radius: 8px; resize: vertical; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; background: #eef2e8; padding: 10px; border-radius: 8px; }

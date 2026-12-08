@@ -9,7 +9,7 @@ Proyecto final individual. Base: `ary10220/Security`, `main`, commit
 |---|---|
 | **Tarea** | Ayudar a quien revisa cámaras a decidir si un video merece atención y, si la merece, avisar. |
 | **Entrada** | Una frase en español y, opcionalmente, un video `.mp4`, `.avi` o `.mov` (hasta 100 MB y 2 minutos); o un video dejado en la carpeta de una cámara, sin escribir nada. |
-| **Resultado verificable** | El veredicto real de `/predict` con sus tramos y puntuaciones, y una alerta que queda pendiente, enviada o rechazada. |
+| **Resultado verificable** | El veredicto real de `/predict` con sus tramos y puntuaciones, y una alerta (texto y captura) que queda pendiente, enviada o rechazada. |
 | **Fuera de alcance** | Identificar personas, vigilar en vivo, confirmar que ocurrió un delito y cualquier tema ajeno. |
 
 ## 2. Flujo
@@ -34,7 +34,7 @@ flowchart TD
     A -->|el servicio falla| F[Aviso sin veredicto]
     D -->|normal| N[Respuesta con las cifras]
     subgraph HITL["Patrón 9 · Human in the loop"]
-        W[Alerta pendiente: pausa] --> H{{Persona: aprueba, corrige o rechaza}}
+        W[Alerta pendiente con captura: pausa] --> H{{Persona: aprueba, corrige o rechaza}}
     end
     PA --> W
     H -->|aprueba o corrige| T[Telegram]
@@ -54,7 +54,7 @@ El modelo de lenguaje recibe herramientas con argumentos definidos
 | `analizar_video` | `modo`, `umbral` opcional | Llama a `POST /predict`, el servicio del primer parcial. |
 | `consultar_metricas` | `modo` | Llama a `GET /metrics`. |
 | `consultar_analisis` | ninguno | Devuelve el último análisis. Solo se ofrece si ya hay uno. |
-| `proponer_alerta` | ninguno | Crea un borrador. No envía nada. |
+| `proponer_alerta` | ninguno | Crea un borrador con texto y captura. No envía nada. |
 | `pedir_informacion` | `pregunta` | Cierra el turno preguntando. |
 | `rechazar_solicitud` | `motivo` | Cierra el turno con el alcance del agente. |
 
@@ -85,7 +85,7 @@ interior o exterior). Con «Analiza este video de mi tienda», el modelo eligió
 `interior`. En los videos de cámara el modo no lo elige el modelo: lo fija la
 carpeta. No se presenta como tercer patrón evaluado.
 
-## 4. Automatización: una carpeta por cámara
+## 4. Automatización: carpeta por cámara y captura
 
 Antes había que subir cada video y escribir qué hacer. Ahora la API vigila
 `entrada/<modo>/<cámara>/` (`agent/watcher.py`) y la persona solo mira y decide.
@@ -100,6 +100,20 @@ Antes había que subir cada video y escribir qué hacer. Ahora la API vigila
   código y lo registra como `respaldo`: un video sospechoso no se pierde. La
   alerta sigue necesitando aprobación.
 
+### Captura que acompaña la alerta
+
+Un aviso de solo texto obligaba a abrir la computadora para saber de qué se
+trataba. Ahora cada alerta lleva el frame central del tramo con mayor puntuación
+(`agent/snapshot.py`), reducido a 960 píxeles de lado como máximo.
+
+- La persona ve la captura en la web antes de decidir. Al aprobar, Telegram la
+  recibe como foto con el texto al pie, en un solo mensaje.
+- No es el instante exacto de la acción: el clasificador puntúa tramos de 2
+  segundos, no frames, y tampoco indica dónde ocurre dentro de la imagen.
+- El modelo de lenguaje no recibe la imagen y el registro solo anota si la
+  hubo. La bandeja la borra de su archivo después de la decisión.
+- Si no se puede leer el frame, la alerta sale solo con texto.
+
 ## 5. Límites y registro
 
 - **Entradas:** mensaje de 1 a 1000 caracteres; extensión y tamaño del video;
@@ -107,6 +121,8 @@ Antes había que subir cada video y escribir qué hacer. Ahora la API vigila
 - **Herramientas:** máximo 4 por solicitud (`AGENT_MAX_TOOL_CALLS`).
 - **Alertas:** solo tras un veredicto sospechoso; una sola decisión por
   borrador; en el chat, un video o análisis nuevo invalida el borrador anterior.
+  Con captura el texto admite hasta 1000 caracteres y se listan como máximo 12
+  tramos, para que quepa al pie de la foto.
 - **Textos:** las cifras y el mensaje de la alerta los escribe el código a partir
   del resultado real, no el modelo de lenguaje.
 - **Fallos:** si `/predict` falla no hay veredicto; si Telegram falla la alerta
@@ -118,9 +134,10 @@ Antes había que subir cada video y escribir qué hacer. Ahora la API vigila
 ## 6. Modelo de lenguaje
 
 `qwen2.5:3b` con Ollama, en la propia máquina: gratuito, sin clave y sin enviar
-datos a terceros. Temperatura 0 y semilla 42 para repetir la demostración. El
-cliente usa el formato de OpenAI, así que se puede cambiar de proveedor desde
-`.env` (otros proveedores no se probaron).
+datos a terceros para decidir. Lo único que sale es la alerta aprobada (texto y
+captura), hacia Telegram. Temperatura 0 y semilla 42 para repetir la
+demostración. El cliente usa el formato de OpenAI, así que se puede cambiar de
+proveedor desde `.env` (otros proveedores no se probaron).
 
 Problemas observados con este modelo y cómo se resolvieron:
 
@@ -182,11 +199,17 @@ faltaba el video de falsa alarma.
 
 El 8 de diciembre, con la versión anterior a las mejoras, se aprobó desde el
 chat una alerta y el mensaje llegó a Telegram:
-[`evidencias/envio-real.jsonl`](evidencias/envio-real.jsonl).
+[`evidencias/envio-real.jsonl`](evidencias/envio-real.jsonl). Con las mejoras y
+antes de añadir la captura se repitió desde el chat, solo con texto.
+
+La captura se probó sin enviar nada: con el LLM y el clasificador reales por el
+chat y por la carpeta, y el formato del envío contra un servidor local que
+simulaba a Telegram.
 
 Además, `tests/test_agent.py` y `tests/test_agent_camaras.py` prueban sin red
 los límites, la aprobación, la corrección, el doble clic, la carpeta de cámaras,
-los reintentos y los fallos del LLM y de Telegram.
+los reintentos y los fallos del LLM y de Telegram. `tests/test_agent_captura.py`
+prueba qué frame se recorta y que solo se envía al aprobar.
 
 ## 8. Limitaciones
 
@@ -197,7 +220,10 @@ los reintentos y los fallos del LLM y de Telegram.
   funcionaban.
 - Con un análisis previo no recuerda la conversación: un «sí» suelto no se
   entiende como confirmación.
-- El envío real se probó desde el chat, no todavía desde la bandeja de cámaras.
+- El envío real se probó desde el chat y solo con texto: falta probarlo con la
+  captura y desde la bandeja de cámaras.
+- La captura puede mostrar personas y queda en los servidores de Telegram: hace
+  falta un chat privado y permiso para compartir esas imágenes.
 - La bandeja no avisa por sí sola: hay que mirar la web.
 - Una cámara en la carpeta equivocada usa el clasificador equivocado.
 - Una sola API puede vigilar la carpeta; los videos de `recibidos/` se acumulan
@@ -207,11 +233,11 @@ los reintentos y los fallos del LLM y de Telegram.
 ## 9. Uso de asistentes de inteligencia artificial
 
 El código del agente, sus pruebas, la web del agente y este informe se
-desarrollaron con **Claude Code** (Anthropic) a pedido del estudiante, quien
-eligió el caso de uso propuesto, el modelo gratuito, Telegram y la
-automatización por carpeta de cámara. Las cifras de las pruebas provienen de
-ejecuciones reales. El modelo `qwen2.5:3b` es parte de la aplicación en
-funcionamiento.
+desarrollaron con **Claude Code** (Anthropic). Las decisiones de proyecto
+fueron el caso de uso propuesto, el modelo gratuito, Telegram, la
+automatización por carpeta de cámara y la captura en la alerta. Las cifras de
+las pruebas provienen de ejecuciones reales. El modelo `qwen2.5:3b` es parte de
+la aplicación en funcionamiento.
 
 Como referencia se revisaron
 [campus-safety-detection](https://github.com/dhia-rek/campus-safety-detection)

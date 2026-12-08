@@ -166,4 +166,7 @@ class Inbox:
             alert = Alert(**item["alerta"])
             session = Session(id=item_id, folder=self.root, alert=alert)
             agent.decide_alert(session, alert.id, decision, text)
-            return self.update(item_id, alerta=alert.to_dict(), estado=alert.status)
+            # Ya decidida, la captura no hace falta: no se acumulan imágenes en
+            # bandeja.json ni viajan en cada refresco de la web.
+            stored = {**alert.to_dict(), "image": None}
+            return self.update(item_id, alerta=stored, estado=alert.status)

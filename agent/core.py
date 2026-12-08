@@ -8,6 +8,7 @@ Patrones:
 
 from __future__ import annotations
 
+import base64
 import json
 import threading
 import uuid
@@ -18,10 +19,15 @@ from agent.llm import LLMClient, LLMError, ToolCall
 from agent.logbook import Logbook
 from agent.predictor import PredictionClient, PredictionError
 from agent.sessions import Alert, Session
+from agent.snapshot import capture_frame
 from agent.telegram import TelegramError
 from agent.tools import MAX_TEXT, TOOL_NAMES, parse_mode, parse_threshold, tools_for
 
 MAX_ALERT_CHARS = 1500
+# Telegram admite 1024 caracteres al pie de una foto. Con este tope el texto y
+# la captura salen en un solo mensaje: no puede llegar la mitad de una alerta.
+MAX_CAPTION_CHARS = 1000
+MAX_LISTED_SEGMENTS = 12  # un video largo no debe pasar ese pie de foto
 
 SYSTEM_PROMPT = """Eres el asistente de Vigía. Ayudas a una persona a revisar videos de cámaras de seguridad.
 Solo puedes: analizar el video adjunto, explicar qué tan confiable es el clasificador y preparar alertas para que la persona las apruebe.
@@ -103,12 +109,15 @@ def summarize_prediction(result: dict, mode: str) -> dict:
     }
 
 
-def _ranges(analysis: dict) -> str:
-    """Tramos sobre el umbral, listos para leer."""
-    return ", ".join(
+def _ranges(analysis: dict, limit: int | None = None) -> str:
+    """Tramos sobre el umbral, listos para leer; limit acorta la lista."""
+    segments = analysis["tramos_sobre_umbral"]
+    listed = ", ".join(
         f"{seg['inicio_s']:.1f}-{seg['fin_s']:.1f} s ({seg['puntuacion']:.0%})"
-        for seg in analysis["tramos_sobre_umbral"]
+        for seg in segments[:limit]
     )
+    hidden = len(segments) - limit if limit else 0
+    return f"{listed} y {hidden} más" if hidden > 0 else listed
 
 
 def describe_analysis(analysis: dict) -> str:
@@ -151,9 +160,14 @@ def describe_metrics(metrics: dict) -> str:
             f"{metrics['advertencia']}")
 
 
-def _peak(analysis: dict) -> str:
+def _top_segment(analysis: dict) -> dict:
     """El tramo con mayor puntuación, que es el primero que conviene mirar."""
-    top = max(analysis["tramos_sobre_umbral"], key=lambda seg: seg["puntuacion"])
+    return max(analysis["tramos_sobre_umbral"], key=lambda seg: seg["puntuacion"])
+
+
+def _peak(analysis: dict) -> str:
+    """El tramo de _top_segment, listo para leer."""
+    top = _top_segment(analysis)
     return f"{top['inicio_s']:.1f}-{top['fin_s']:.1f} s ({top['puntuacion']:.0%})"
 
 
@@ -184,13 +198,15 @@ def describe_detail(analysis: dict, alert: Alert | None) -> str:
     return f"{header} {segments} {status}"
 
 
-def build_alert_text(video_name: str, analysis: dict, camera: str = "") -> str:
+def build_alert_text(video_name: str, analysis: dict, camera: str = "",
+                     capture_second: float | None = None) -> str:
     """Redacta la alerta con las cifras del clasificador, no del modelo de lenguaje.
 
     Args:
         video_name: nombre del archivo analizado.
         analysis: resumen de summarize_prediction, con tramos sobre el umbral.
         camera: carpeta de origen; vacía si el video se subió en el chat.
+        capture_second: momento de la captura adjunta; None si no hay.
 
     Returns:
         Texto que la persona puede corregir antes de aprobar.
@@ -201,10 +217,12 @@ def build_alert_text(video_name: str, analysis: dict, camera: str = "") -> str:
     lines += [
         f"Video: {video_name}",
         f"Modo: {analysis['modo']} · umbral {analysis['umbral']:.2f}",
-        f"Tramos marcados: {_ranges(analysis)}",
+        f"Tramos marcados: {_ranges(analysis, MAX_LISTED_SEGMENTS)}",
         f"Revisar primero: {_peak(analysis)}",
-        "Es una sugerencia automática: una persona debe mirar el video.",
     ]
+    if capture_second is not None:
+        lines.append(f"Captura: segundo {capture_second:.1f}, centro de ese tramo")
+    lines.append("Es una sugerencia automática: una persona debe mirar el video.")
     return "\n".join(lines)
 
 
@@ -212,14 +230,15 @@ class Agent:
     """Atiende solicitudes combinando el modelo de lenguaje y las herramientas."""
 
     def __init__(self, llm: LLMClient, predictor: PredictionClient,
-                 send_alert: Callable[[str], None], logbook: Logbook,
+                 send_alert: Callable[..., None], logbook: Logbook,
                  max_tool_calls: int = 4) -> None:
         """Recibe sus dependencias para poder probarlo sin red.
 
         Args:
             llm: cliente del modelo de lenguaje.
             predictor: servicio de predicción del primer parcial.
-            send_alert: función que envía un texto; lanza TelegramError.
+            send_alert: envía un texto y, si se le pasa, una imagen JPEG como
+                segundo argumento; lanza TelegramError.
             logbook: registro de ejecución.
             max_tool_calls: tope de herramientas por solicitud.
         """
@@ -434,6 +453,10 @@ class Agent:
     def draft_alert(self, session: Session) -> Alert:
         """Deja en la sesión un borrador pendiente a partir del análisis.
 
+        Incluye la captura del tramo más alto, si el video se puede leer, para
+        que la persona vea lo que se enviaría. El modelo de lenguaje no la
+        recibe.
+
         No envía nada: el único envío está en decide_alert.
 
         Args:
@@ -447,8 +470,14 @@ class Agent:
         """
         if not session.analysis or session.analysis["veredicto"] != "sospechoso":
             raise ValueError("no hay un análisis sospechoso: no corresponde alertar")
-        text = build_alert_text(session.video_name, session.analysis, session.camera)
-        session.alert = Alert(id=uuid.uuid4().hex[:12], text=text)
+        top = _top_segment(session.analysis)
+        second = (top["inicio_s"] + top["fin_s"]) / 2
+        image = capture_frame(session.video_path, second) if session.video_path else None
+        text = build_alert_text(session.video_name, session.analysis, session.camera,
+                                second if image else None)
+        session.alert = Alert(
+            id=uuid.uuid4().hex[:12], text=text,
+            image=base64.b64encode(image).decode() if image else None)
         return session.alert
 
     def _tool_proponer_alerta(self, session: Session, args: dict) -> tuple[dict, AgentReply | None]:
@@ -511,10 +540,12 @@ class Agent:
             edited = text is not None and text.strip() != alert.text
             if decision == "aprobar":
                 final_text = (alert.text if text is None else text).strip()
-                if not 0 < len(final_text) <= MAX_ALERT_CHARS:
-                    raise ValueError(f"el texto debe tener entre 1 y {MAX_ALERT_CHARS} caracteres")
+                limit = MAX_CAPTION_CHARS if alert.image else MAX_ALERT_CHARS
+                if not 0 < len(final_text) <= limit:
+                    raise ValueError(f"el texto debe tener entre 1 y {limit} caracteres")
+                attachments = [base64.b64decode(alert.image)] if alert.image else []
                 try:
-                    self.send_alert(final_text)
+                    self.send_alert(final_text, *attachments)
                 except TelegramError as exc:
                     self.logbook.write(session.id, "error", origen="telegram", detalle=str(exc))
                     raise
@@ -522,5 +553,6 @@ class Agent:
             else:
                 alert.status = "rechazada"
             self.logbook.write(session.id, "decision_humana", alerta_id=alert.id,
-                               decision=decision, corregida=edited, estado=alert.status)
+                               decision=decision, corregida=edited, estado=alert.status,
+                               captura=bool(alert.image))
             return alert

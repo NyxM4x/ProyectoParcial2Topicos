@@ -90,8 +90,16 @@ onUnmounted(() => {
       <p class="muted">Si no se reproduce, ábrelo en
         <code>{{ inbox.carpeta }}/recibidos/{{ item.archivo }}</code>.</p>
       <p v-if="item.detalle" class="muted">{{ item.detalle }}</p>
+      <figure v-if="item.alerta.image" class="capture">
+        <img :src="'data:image/jpeg;base64,' + item.alerta.image"
+          alt="Captura del tramo con mayor puntuación" />
+        <figcaption class="muted">
+          Si apruebas, esta imagen se envía a Telegram junto con el mensaje.
+        </figcaption>
+      </figure>
       <label :for="'inbox-' + item.id">Mensaje para Telegram (puedes corregirlo)</label>
-      <textarea :id="'inbox-' + item.id" v-model="drafts[item.id]" rows="7" maxlength="1500" />
+      <textarea :id="'inbox-' + item.id" v-model="drafts[item.id]" rows="9"
+        :maxlength="item.alerta.image ? 1000 : 1500" />
       <div class="actions">
         <button type="button" class="button"
           :disabled="deciding === item.id || !drafts[item.id]?.trim()"
@@ -122,6 +130,8 @@ onUnmounted(() => {
 .inbox p, .inbox h3 { margin: 0; }
 .item { border-top: 1px solid var(--border); padding-top: 12px; }
 video { width: 100%; max-width: 480px; max-height: 300px; background: #000; border-radius: 8px; }
+.capture { margin: 0; display: grid; gap: 4px; }
+.capture img { width: 100%; max-width: 480px; border-radius: 8px; }
 textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1px solid var(--border); border-radius: 8px; resize: vertical; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .history { list-style: none; margin: 0; padding: 12px 0 0; display: grid; gap: 6px; border-top: 1px solid var(--border); }

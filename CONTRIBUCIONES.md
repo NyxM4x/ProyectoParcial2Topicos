@@ -480,4 +480,13 @@ Rama `feat/vigilancia-camaras`:
 También generado con Claude Code a pedido de Grageda, que pidió automatizar el
 trabajo manual y eligió una carpeta por cámara.
 
+Rama `feat/captura-alerta`:
+
+- **Captura en la alerta** (`agent/snapshot.py`): frame central del tramo con
+  mayor puntuación, visible antes de aprobar y enviado como foto a Telegram.
+- **Pruebas** (`tests/test_agent_captura.py`) y documentación.
+
+También generado con Claude Code a pedido de Grageda, que pidió que la alerta
+mostrara el momento detectado.
+
 Pendiente de mi parte: revisar el código para poder explicarlo.
