@@ -1,12 +1,14 @@
 <script setup>
-// Conversación con el agente. La alerta solo se envía desde aquí, cuando la
-// persona pulsa "Aprobar y enviar" (Human in the loop).
+// Conversación con el agente y bandeja de cámaras. Una alerta solo se envía
+// cuando la persona pulsa "Aprobar y enviar" (Human in the loop).
 import { onMounted, ref } from 'vue'
+import CameraInbox from '../components/CameraInbox.vue'
 import { useApi } from '../composables/useApi.js'
 
 const ROUTES = {
   alerta_pendiente: 'Alerta preparada',
   analisis: 'Análisis del video',
+  detalle_analisis: 'Sobre el último análisis',
   metricas: 'Confiabilidad',
   pedir_informacion: 'Falta información',
   fuera_de_alcance: 'Fuera de alcance',
@@ -17,6 +19,7 @@ const ROUTES = {
 }
 const EXAMPLES = [
   'Analiza este video',
+  '¿En qué segundos lo marcaste?',
   '¿Qué tan confiable es el clasificador?',
   '¿Quién es la persona del video?',
 ]
@@ -113,6 +116,8 @@ function reset() {
     <p v-if="status && !status.telegram_configurado" class="banner" role="status">
       Telegram no está configurado: puedes preparar y rechazar alertas, pero no enviarlas.
     </p>
+
+    <CameraInbox />
 
     <ol v-if="turns.length" class="turns" aria-live="polite">
       <li v-for="(turn, index) in turns" :key="index">
