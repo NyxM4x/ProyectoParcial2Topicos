@@ -3,10 +3,11 @@
 Proyecto final individual de Tópicos y Programación Avanzada (UAGRM). Un
 agente de IA usa el clasificador de video del primer parcial como herramienta,
 decide qué hacer con cada solicitud y, si hay un tramo sospechoso, prepara una
-alerta de Telegram con una captura, que **solo se envía cuando una persona la
-aprueba**. Se usa
-de dos formas: escribiéndole en la web o dejando videos en la carpeta de una
-cámara, que el agente analiza solo.
+alerta de Telegram con una captura, que se envía **cuando una persona la
+aprueba**. La excepción es opcional y viene apagada: los videos de cámara con
+puntuación muy alta pueden enviarse solos. Se usa de dos formas: escribiéndole
+en la web o dejando videos en la carpeta de una cámara, que el agente analiza
+solo.
 
 - **Versión base:** [`ary10220/Security`](https://github.com/ary10220/Security),
   rama `main`, commit `0bd7507` (etiqueta `base-primer-parcial` en este
@@ -70,7 +71,8 @@ Copiar `.env.example` como `.env`. Sin cambios, el agente usa Ollama local.
 
 La alerta lleva el texto (cámara, nombre del archivo, tramos y puntuaciones) y
 una captura: el frame central del tramo con mayor puntuación. La captura se ve
-en la web antes de decidir y solo sale al aprobar; el video nunca se envía.
+en la web antes de decidir y sale al aprobar (o en el envío automático de
+cámaras); el video nunca se envía.
 Como puede mostrar personas, usar un chat privado y tener permiso para
 compartir esas imágenes.
 
@@ -95,6 +97,17 @@ Agente, donde se mira y se aprueba, corrige o rechaza. Si el modelo o el
 servicio de predicción están caídos, el video queda en cola y se reintenta.
 `entrada/` no se sube a git. Usar una sola API a la vez sobre la carpeta; los
 videos de `recibidos/` no se borran solos.
+
+#### Envío automático (opcional)
+
+Con `WATCH_AUTO_SEND_THRESHOLD=0.90` en `.env`, la alerta de un video de cámara
+sospechoso con esa puntuación o más se envía sola, marcada «aviso automático,
+sin revisión». Las demás sospechosas siguen esperando en la bandeja. Vacío (por
+defecto), nada sale sin aprobación, y el chat siempre la pide.
+
+Admite valores de 0.5 a 1 y se lee al arrancar la API. Si el envío falla, la
+alerta queda pendiente y no se reintenta sola. Una falsa alarma llegará al
+teléfono sin que nadie la haya mirado: usar un chat privado de quien revisa.
 
 ## Ejecución
 

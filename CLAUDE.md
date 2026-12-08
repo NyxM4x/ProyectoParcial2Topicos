@@ -166,14 +166,16 @@ agregar un agente de IA según el enunciado del proyecto final.
 - **Agente:** `agent/` y `api/agent_routes.py`; pestaña
   `frontend/src/tabs/AgenteTab.vue`. Patrones: Tool use y Human in the loop.
 - **Carpeta de cámaras:** `agent/watcher.py` y `agent/inbox.py`; la web es
-  `frontend/src/components/CameraInbox.vue`. El modo lo fija la carpeta y
-  nada se envía sin aprobación.
+  `frontend/src/components/CameraInbox.vue`. El modo lo fija la carpeta. Por
+  defecto nada se envía sin aprobación; con `WATCH_AUTO_SEND_THRESHOLD` las
+  alertas muy claras salen solas (`Agent.auto_send`, nunca el modelo).
 - **Sensibilidad del modelo:** cambiar herramientas o instrucciones alteró
   decisiones de `qwen2.5:3b` que antes funcionaban. Tras cualquier cambio así,
   repetir `scripts/run_agent_cases.py` además de `pytest`.
 - **Decisiones:** Ollama local con `qwen2.5:3b`; alerta por Telegram con texto
-  y una captura (`agent/snapshot.py`), nunca el video; envío solo con
-  aprobación humana.
+  y una captura (`agent/snapshot.py`), nunca el video; envío con aprobación
+  humana, salvo el automático opcional de cámaras (pedido de Grageda el 8 dic,
+  probado con 0.90). El chat siempre pide aprobación.
 - **Informe:** `docs/Informe_Agente_Grageda.docx` es el único del agente. La
   matriz se regenera con `scripts/run_agent_cases.py`; no editar
   `docs/evidencias/` a mano.
@@ -181,5 +183,6 @@ agregar un agente de IA según el enunciado del proyecto final.
 - **Probado:** envío real a Telegram desde el chat el 8 dic 2026, primero solo
   con texto (`docs/evidencias/envio-real.jsonl`) y después con la captura
   (`docs/evidencias/envio-captura.jsonl`).
-- **Pendiente:** aprobar un envío real desde la bandeja de cámaras, repetir la
-  matriz completa con `V_50.mp4` y `NV_20.mp4` y confirmar la fecha de entrega.
+- **Pendiente:** probar con Telegram real la aprobación desde la bandeja y el
+  envío automático (hasta ahora, solo simulado), repetir la matriz completa con
+  `V_50.mp4` y `NV_20.mp4` y confirmar la fecha de entrega.
