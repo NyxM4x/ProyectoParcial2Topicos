@@ -164,7 +164,7 @@ modelo.
 ### 8 de diciembre, versión actual
 
 [Matriz](evidencias/mejoras/casos.md) ·
-[registro](evidencias/mejoras/registro.jsonl). Video propio
+[registro](evidencias/mejoras/registro.jsonl). Video de prueba local
 `interior_04_forcejeo_tienda.mp4`, que no se sube. El caso 6 no se repitió:
 faltaba el video de falsa alarma.
 
