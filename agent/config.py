@@ -29,6 +29,8 @@ class Settings:
         telegram_chat_id: chat que recibe las alertas.
         max_tool_calls: tope de herramientas por solicitud.
         log_path: archivo JSONL con el registro de ejecución.
+        watch_dir: carpeta de cámaras que se vigila; None la desactiva.
+        watch_seconds: cada cuántos segundos se revisa.
     """
 
     llm_base_url: str
@@ -40,6 +42,8 @@ class Settings:
     telegram_chat_id: str
     max_tool_calls: int
     log_path: Path
+    watch_dir: Path | None = None
+    watch_seconds: float = 5.0
 
     @property
     def telegram_ready(self) -> bool:
@@ -55,7 +59,11 @@ def load_settings() -> Settings:
     """
     load_dotenv(ROOT / ".env")
     seed = os.environ.get("LLM_SEED", "42").strip()
+    watch = os.environ.get("WATCH_DIR", "").strip()
     return Settings(
+        # Una ruta relativa parte de la raíz del proyecto; una absoluta se respeta.
+        watch_dir=ROOT / watch if watch else None,
+        watch_seconds=max(1.0, float(os.environ.get("WATCH_SECONDS", "5"))),
         llm_base_url=os.environ.get("LLM_BASE_URL", "http://localhost:11434/v1").rstrip("/"),
         llm_model=os.environ.get("LLM_MODEL", "qwen2.5:3b"),
         llm_api_key=os.environ.get("LLM_API_KEY", ""),
