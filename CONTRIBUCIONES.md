@@ -491,4 +491,13 @@ Rama `feat/captura-alerta`:
 También generado con Claude Code a pedido de Grageda, que pidió que la alerta
 mostrara el momento detectado.
 
+Rama `feat/envio-automatico`:
+
+- **Envío automático** de las alertas de cámara que pasan un umbral
+  (`Agent.auto_send`), apagado por defecto; el chat sigue pidiendo aprobación.
+- **Pruebas** (`tests/test_agent_envio_automatico.py`) y documentación.
+
+También generado con Claude Code a pedido de Grageda, que pidió que las alertas
+claras llegaran a Telegram sin aprobarlas a mano.
+
 Pendiente de mi parte: revisar el código para poder explicarlo.

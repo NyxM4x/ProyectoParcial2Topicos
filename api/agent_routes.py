@@ -42,6 +42,7 @@ class Runtime:
     agent: Agent
     store: SessionStore
     inbox: Inbox | None = None  # solo si hay carpeta de cámaras
+    auto_send_threshold: float | None = None  # None: todo espera aprobación
 
 
 @lru_cache(maxsize=1)
@@ -58,7 +59,7 @@ def get_runtime() -> Runtime:
         max_tool_calls=settings.max_tool_calls,
     )
     inbox = Inbox(settings.watch_dir) if settings.watch_dir else None
-    return Runtime(settings, agent, SessionStore(), inbox)
+    return Runtime(settings, agent, SessionStore(), inbox, settings.watch_auto_send_threshold)
 
 
 def start_watcher() -> CameraWatcher | None:
@@ -70,7 +71,8 @@ def start_watcher() -> CameraWatcher | None:
     if load_settings().watch_dir is None:
         return None
     runtime = get_runtime()
-    watcher = CameraWatcher(runtime.inbox, runtime.agent, runtime.settings.watch_seconds)
+    watcher = CameraWatcher(runtime.inbox, runtime.agent, runtime.settings.watch_seconds,
+                            auto_send_threshold=runtime.auto_send_threshold)
     watcher.start()
     return watcher
 
@@ -164,7 +166,9 @@ def inbox(runtime: Runtime = Depends(get_runtime)) -> dict:
     if runtime.inbox is None:
         return {"activa": False, "carpeta": None, "items": []}
     # Solo el nombre de la carpeta: la ruta completa no le sirve a la web.
-    return {"activa": True, "carpeta": runtime.inbox.root.name, "items": runtime.inbox.items()}
+    return {"activa": True, "carpeta": runtime.inbox.root.name,
+            "envio_automatico_desde": runtime.auto_send_threshold,
+            "items": runtime.inbox.items()}
 
 
 @router.post("/inbox/{item_id}")

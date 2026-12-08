@@ -1,6 +1,7 @@
 <script setup>
-// Bandeja de los videos que llegan por la carpeta de cámaras. La persona solo
-// mira y decide: nada se envía hasta que pulsa "Aprobar y enviar".
+// Bandeja de los videos que llegan por la carpeta de cámaras. La persona mira y
+// decide las alertas pendientes. Si la API tiene envío automático, las muy claras
+// ya llegan como "Enviada" y la pantalla lo avisa.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useApi } from '../composables/useApi.js'
 
@@ -78,6 +79,12 @@ onUnmounted(() => {
         Los videos que dejes en <code>{{ inbox.carpeta }}/&lt;modo&gt;/&lt;cámara&gt;/</code> se
         analizan solos. Modo: peleas, interior o exterior.
       </p>
+      <p v-if="inbox.activa && inbox.envio_automatico_desde" class="auto" role="note">
+        Envío automático activado: desde {{ Math.round(inbox.envio_automatico_desde * 100) }}% de
+        puntuación, la alerta sale sola a Telegram, sin revisión. Las demás sospechosas esperan tu
+        decisión.
+      </p>
+      <p v-else-if="inbox.activa" class="muted">Nada se envía sin tu aprobación.</p>
       <p v-else class="muted">
         Vigilancia desactivada: define <code>WATCH_DIR=entrada</code> en .env y reinicia la API.
       </p>
@@ -128,6 +135,7 @@ onUnmounted(() => {
 .inbox, .item { display: grid; gap: 10px; }
 .inbox { margin-bottom: 18px; }
 .inbox p, .inbox h3 { margin: 0; }
+.auto { font-weight: 600; }
 .item { border-top: 1px solid var(--border); padding-top: 12px; }
 video { width: 100%; max-width: 480px; max-height: 300px; background: #000; border-radius: 8px; }
 .capture { margin: 0; display: grid; gap: 4px; }

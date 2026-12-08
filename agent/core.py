@@ -4,6 +4,9 @@ Patrones:
     Tool use: el modelo pide herramientas con argumentos y usa sus resultados.
     Human in the loop: la alerta queda en pausa hasta que una persona la
     aprueba, corrige o rechaza (decide_alert).
+
+Única excepción, apagada por defecto: auto_send envía sin esperar las alertas de
+cámara con puntuación muy alta. Lo decide una regla del código, nunca el modelo.
 """
 
 from __future__ import annotations
@@ -28,6 +31,12 @@ MAX_ALERT_CHARS = 1500
 # la captura salen en un solo mensaje: no puede llegar la mitad de una alerta.
 MAX_CAPTION_CHARS = 1000
 MAX_LISTED_SEGMENTS = 12  # un video largo no debe pasar ese pie de foto
+
+# Primera y última línea de la alerta; las automáticas deben decir que nadie miró.
+ALERT_HEADER = "🚨 Vigía: video para revisar"
+REVIEW_NOTE = "Es una sugerencia automática: una persona debe mirar el video."
+AUTO_HEADER = "🚨 Vigía: aviso automático, sin revisión"
+AUTO_NOTE = "Se envió sin que nadie lo revisara: mira el video antes de actuar."
 
 SYSTEM_PROMPT = """Eres el asistente de Vigía. Ayudas a una persona a revisar videos de cámaras de seguridad.
 Solo puedes: analizar el video adjunto, explicar qué tan confiable es el clasificador y preparar alertas para que la persona las apruebe.
@@ -211,7 +220,7 @@ def build_alert_text(video_name: str, analysis: dict, camera: str = "",
     Returns:
         Texto que la persona puede corregir antes de aprobar.
     """
-    lines = ["🚨 Vigía: video para revisar"]
+    lines = [ALERT_HEADER]
     if camera:
         lines.append(f"Cámara: {camera}")
     lines += [
@@ -222,7 +231,7 @@ def build_alert_text(video_name: str, analysis: dict, camera: str = "",
     ]
     if capture_second is not None:
         lines.append(f"Captura: segundo {capture_second:.1f}, centro de ese tramo")
-    lines.append("Es una sugerencia automática: una persona debe mirar el video.")
+    lines.append(REVIEW_NOTE)
     return "\n".join(lines)
 
 
@@ -457,7 +466,7 @@ class Agent:
         que la persona vea lo que se enviaría. El modelo de lenguaje no la
         recibe.
 
-        No envía nada: el único envío está en decide_alert.
+        No envía nada: eso lo hacen decide_alert o, solo para cámaras, auto_send.
 
         Args:
             session: sesión con un análisis sospechoso.
@@ -509,6 +518,57 @@ class Agent:
         reason = str(args.get("motivo", "")).strip()[:MAX_TEXT]
         return {"motivo": reason}, AgentReply("fuera_de_alcance", OUT_OF_SCOPE)
 
+    def _send(self, session: Session, alert: Alert, text: str) -> None:
+        """Entrega una alerta y la marca enviada. Quien llama tiene el candado.
+
+        Raises:
+            ValueError: texto vacío o demasiado largo.
+            TelegramError: falló el envío; la alerta no cambia.
+        """
+        text = text.strip()
+        limit = MAX_CAPTION_CHARS if alert.image else MAX_ALERT_CHARS
+        if not 0 < len(text) <= limit:
+            raise ValueError(f"el texto debe tener entre 1 y {limit} caracteres")
+        attachments = [base64.b64decode(alert.image)] if alert.image else []
+        try:
+            self.send_alert(text, *attachments)
+        except TelegramError as exc:
+            self.logbook.write(session.id, "error", origen="telegram", detalle=str(exc))
+            raise
+        alert.text, alert.status = text, "enviada"
+
+    def auto_send(self, session: Session, threshold: float) -> Alert:
+        """Envía sin esperar a una persona una alerta muy clara de una cámara.
+
+        Solo la llama el vigilante de carpetas: no es una herramienta del modelo
+        de lenguaje ni una ruta de la API.
+
+        Args:
+            session: sesión con el análisis y su alerta pendiente.
+            threshold: puntuación mínima para enviar sin revisión.
+
+        Returns:
+            La alerta enviada.
+
+        Raises:
+            ValueError: no hay una alerta pendiente o el análisis no llega al
+                umbral.
+            TelegramError: falló el envío; la alerta sigue pendiente.
+        """
+        analysis, alert = session.analysis, session.alert
+        with self._decision_lock:
+            if not alert or alert.status != "pendiente":
+                raise ValueError("no hay una alerta pendiente")
+            if (not analysis or analysis["veredicto"] != "sospechoso"
+                    or analysis["puntuacion_maxima"] < threshold):
+                raise ValueError("el análisis no alcanza para enviar sin revisión")
+            text = alert.text.replace(ALERT_HEADER, AUTO_HEADER, 1)
+            self._send(session, alert, text.replace(REVIEW_NOTE, AUTO_NOTE, 1))
+            self.logbook.write(session.id, "envio_automatico", alerta_id=alert.id,
+                               puntuacion=analysis["puntuacion_maxima"], umbral=threshold,
+                               estado=alert.status, captura=bool(alert.image))
+            return alert
+
     def decide_alert(self, session: Session, alert_id: str, decision: str,
                      text: str | None = None) -> Alert:
         """Aplica la decisión de la persona sobre el borrador.
@@ -539,17 +599,7 @@ class Agent:
 
             edited = text is not None and text.strip() != alert.text
             if decision == "aprobar":
-                final_text = (alert.text if text is None else text).strip()
-                limit = MAX_CAPTION_CHARS if alert.image else MAX_ALERT_CHARS
-                if not 0 < len(final_text) <= limit:
-                    raise ValueError(f"el texto debe tener entre 1 y {limit} caracteres")
-                attachments = [base64.b64decode(alert.image)] if alert.image else []
-                try:
-                    self.send_alert(final_text, *attachments)
-                except TelegramError as exc:
-                    self.logbook.write(session.id, "error", origen="telegram", detalle=str(exc))
-                    raise
-                alert.text, alert.status = final_text, "enviada"
+                self._send(session, alert, alert.text if text is None else text)
             else:
                 alert.status = "rechazada"
             self.logbook.write(session.id, "decision_humana", alerta_id=alert.id,

@@ -4,7 +4,8 @@ Estructura: <carpeta>/<modo>/[<cámara>/]video.mp4, con modo = peleas, interior 
 exterior. La carpeta fija el modo: se configura una vez por cámara.
 
 Cada video pasa por el mismo agente que el chat (mismas herramientas, topes y
-registro) y termina como mucho en un borrador pendiente: aquí no se envía nada.
+registro) y deja como mucho un borrador pendiente. Solo si se configuró un umbral
+de envío automático, y el video lo alcanza, la alerta se envía sin esperar.
 """
 
 from __future__ import annotations
@@ -34,7 +35,8 @@ class CameraWatcher:
 
     def __init__(self, inbox: Inbox, agent: Agent, interval: float = 5.0,
                  retry_seconds: float = RETRY_SECONDS,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic,
+                 auto_send_threshold: float | None = None) -> None:
         """Crea las carpetas de los tres modos.
 
         Args:
@@ -43,7 +45,10 @@ class CameraWatcher:
             interval: segundos entre revisiones.
             retry_seconds: espera antes de reintentar un fallo pasajero.
             clock: reloj; los tests lo reemplazan.
+            auto_send_threshold: puntuación desde la que se envía sin revisión;
+                None deja todas las alertas esperando a una persona.
         """
+        self.auto_send_threshold = auto_send_threshold
         self.inbox = inbox
         self.agent = agent
         self.interval = interval
@@ -158,13 +163,17 @@ class CameraWatcher:
         if session.alert is None:
             # El modelo describió el resultado en vez de proponer la alerta. Un
             # video sospechoso no puede perderse: el código prepara el borrador,
-            # que igual necesita la aprobación de una persona.
+            # que sigue las mismas reglas de envío que los demás.
             self.agent.draft_alert(session)
             detail = "Alerta preparada por el código: el modelo no la propuso."
             self.agent.logbook.write(item_id, "respaldo", detalle=detail)
-        return self.inbox.update(item_id, estado="pendiente", analisis=session.analysis,
-                                 alerta=session.alert.to_dict(), herramientas=tools,
-                                 detalle=detail)
+        pending = self.inbox.update(item_id, estado="pendiente", analisis=session.analysis,
+                                    alerta=session.alert.to_dict(), herramientas=tools,
+                                    detalle=detail)
+        threshold = self.auto_send_threshold
+        if threshold is None or session.analysis["puntuacion_maxima"] < threshold:
+            return pending
+        return self.inbox.auto_send(item_id, threshold, self.agent)
 
     def tick(self) -> None:
         """Una revisión: recibe lo nuevo y procesa un video."""

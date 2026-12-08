@@ -4,7 +4,8 @@ A diferencia de las conversaciones del chat, no puede vivir solo en memoria: un
 video en cola o una alerta pendiente no deben perderse al reiniciar la API.
 
 Estados de cada video: en_cola → analizando → pendiente | normal | error, y de
-pendiente a enviada o rechazada cuando una persona decide.
+pendiente a enviada o rechazada cuando una persona decide. Con el envío
+automático activado, una pendiente muy clara pasa a enviada sin esa decisión.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from agent.core import Agent, AlertNotFound
 from agent.sessions import Alert, Session
+from agent.telegram import TelegramError
 
 
 class Inbox:
@@ -141,7 +143,7 @@ class Inbox:
     def decide(self, item_id: str, decision: str, text: str | None, agent: Agent) -> dict:
         """Aplica la decisión de la persona sobre la alerta de un video.
 
-        El envío pasa por Agent.decide_alert, el mismo y único camino del chat.
+        El envío pasa por Agent.decide_alert, el mismo camino del chat.
 
         Args:
             item_id: video con alerta.
@@ -166,7 +168,45 @@ class Inbox:
             alert = Alert(**item["alerta"])
             session = Session(id=item_id, folder=self.root, alert=alert)
             agent.decide_alert(session, alert.id, decision, text)
-            # Ya decidida, la captura no hace falta: no se acumulan imágenes en
-            # bandeja.json ni viajan en cada refresco de la web.
-            stored = {**alert.to_dict(), "image": None}
-            return self.update(item_id, alerta=stored, estado=alert.status)
+            return self._close(item_id, alert)
+
+    def auto_send(self, item_id: str, threshold: float, agent: Agent) -> dict:
+        """Envía sin revisión la alerta pendiente de un video muy claro.
+
+        El video ya está guardado como pendiente antes de llegar aquí: si la API
+        se corta a mitad del envío, no vuelve a la cola ni se envía dos veces
+        sin que nadie lo pida.
+
+        Args:
+            item_id: video con alerta pendiente y puntuación sobre el umbral.
+            threshold: umbral de envío automático.
+            agent: agente que sabe enviar y registrar.
+
+        Returns:
+            El elemento: enviado, o todavía pendiente si Telegram falló.
+        """
+        with self._decision_lock:
+            item = self.get(item_id)
+            alert = Alert(**item["alerta"])
+            if alert.status != "pendiente":
+                return item  # alguien decidió desde la web mientras tanto
+            session = Session(id=item_id, folder=self.root, alert=alert,
+                              analysis=item["analisis"])
+            try:
+                agent.auto_send(session, threshold)
+            except TelegramError as exc:
+                return self.update(
+                    item_id, detalle=f"No se pudo enviar automáticamente ({exc}). Decide tú.")
+            score = item["analisis"]["puntuacion_maxima"]
+            return self._close(item_id, alert, detalle=(
+                f"Enviada automáticamente, sin revisión: puntuación {score:.0%} "
+                f"(desde {threshold:.0%})."))
+
+    def _close(self, item_id: str, alert: Alert, **changes: object) -> dict:
+        """Guarda una alerta ya resuelta, sin su captura.
+
+        La imagen ya no hace falta: no se acumulan en bandeja.json ni viajan en
+        cada refresco de la web.
+        """
+        stored = {**alert.to_dict(), "image": None}
+        return self.update(item_id, alerta=stored, estado=alert.status, **changes)
