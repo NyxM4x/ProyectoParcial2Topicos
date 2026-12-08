@@ -1,0 +1,74 @@
+# Despliegue de Vigía en un servidor. Guía: docs/despliegue.md
+# Los valores ${...} se leen del archivo .env, que no se sube a git.
+name: vigia
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      APP_USER: ${APP_USER:-vigia}
+      # Sin contraseña no se levanta nada.
+      APP_PASSWORD_HASH: ${APP_PASSWORD_HASH:?Falta APP_PASSWORD_HASH en .env (ver docs/despliegue.md)}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Sin puertos publicados: solo se llega a la API a través de web.
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      LLM_BASE_URL: http://ollama:11434/v1
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
+      PREDICT_API_URL: http://127.0.0.1:8000
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      AGENT_MAX_TOOL_CALLS: ${AGENT_MAX_TOOL_CALLS:-4}
+    volumes:
+      - logs:/app/logs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+    depends_on:
+      ollama-model:
+        condition: service_completed_successfully
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 10s
+      retries: 24
+
+  # Descarga el modelo de lenguaje la primera vez y termina.
+  ollama-model:
+    image: ollama/ollama:latest
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${LLM_MODEL:-qwen2.5:3b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
+  logs:
+  ollama:

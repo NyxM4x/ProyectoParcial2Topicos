@@ -1,0 +1,13 @@
+# Nada de claves ni archivos locales dentro de las imágenes.
+.git
+.env
+.env.*
+**/__pycache__
+**/node_modules
+frontend/dist
+.venv
+logs
+data
+notebooks
+artifacts/*.pt
+artifacts/*.pth

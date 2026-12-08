@@ -1,0 +1,19 @@
+# Única entrada pública. Con un dominio real, Caddy obtiene el certificado solo;
+# con "localhost" usa uno propio que el navegador marca como no confiable.
+{$DOMAIN:localhost} {
+	# La contraseña cubre la web y la API.
+	basic_auth {
+		{$APP_USER} {$APP_PASSWORD_HASH}
+	}
+
+	# /api/predict llega a la API como /predict.
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
