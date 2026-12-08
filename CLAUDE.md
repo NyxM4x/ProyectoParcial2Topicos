@@ -174,10 +174,12 @@ agregar un agente de IA según el enunciado del proyecto final.
 - **Decisiones:** Ollama local con `qwen2.5:3b`; alerta por Telegram con texto
   y una captura (`agent/snapshot.py`), nunca el video; envío solo con
   aprobación humana.
-- **Informe:** `docs/informe-agente.md`. La matriz se regenera con
-  `scripts/run_agent_cases.py`; no editar `docs/evidencias/` a mano.
+- **Informe:** `docs/Informe_Agente_Grageda.docx` es el único del agente. La
+  matriz se regenera con `scripts/run_agent_cases.py`; no editar
+  `docs/evidencias/` a mano.
 - **Claves:** solo en `.env`, que no se sube.
-- **Probado:** envío real a Telegram el 8 dic 2026
-  (`docs/evidencias/envio-real.jsonl`).
-- **Pendiente:** repetir la matriz completa con `V_50.mp4` y `NV_20.mp4` y
-  confirmar la fecha de entrega.
+- **Probado:** envío real a Telegram desde el chat el 8 dic 2026, primero solo
+  con texto (`docs/evidencias/envio-real.jsonl`) y después con la captura
+  (`docs/evidencias/envio-captura.jsonl`).
+- **Pendiente:** aprobar un envío real desde la bandeja de cámaras, repetir la
+  matriz completa con `V_50.mp4` y `NV_20.mp4` y confirmar la fecha de entrega.
