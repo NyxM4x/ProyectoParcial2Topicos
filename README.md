@@ -32,7 +32,7 @@ pip install -r requirements-py314.txt     # Python 3.14
 # pip install -r requirements.txt         # Python 3.10 a 3.12
 
 # Pesos del clasificador (no están en git)
-gh release download modelos-2026-11-02 --repo ary10220/Security --dir artifacts --pattern "model_mobilenet_lstm.pt" --pattern "model_interior.pt" --pattern "model_exterior.pt"
+gh release download modelos-2026-11-02 --repo NyxM4x/ProyectoParcial2Topicos --dir artifacts --pattern "model_mobilenet_lstm.pt" --pattern "model_interior.pt" --pattern "model_exterior.pt"
 
 # Modelo de lenguaje local, gratuito (1,9 GB)
 ollama pull qwen2.5:3b
@@ -43,8 +43,11 @@ cd ..
 ```
 
 Sin GitHub CLI, los `.pt` se bajan a mano desde
-[la página del release](https://github.com/ary10220/Security/releases/tag/modelos-2026-11-02)
-y se copian en `artifacts/`.
+[la página del release](https://github.com/NyxM4x/ProyectoParcial2Topicos/releases/tag/modelos-2026-11-02)
+y se copian en `artifacts/`. Son una copia de los que publicó el grupo en
+[`ary10220/Security`](https://github.com/ary10220/Security/releases/tag/modelos-2026-11-02).
+Los modos `interior` y `exterior` se entrenaron con datos de licencia
+**no comercial** (CC BY-NC 4.0).
 
 ## Configuración
 
@@ -79,6 +82,10 @@ Ollama carga el modelo.
 Si la API usa otro puerto, ajustar `PREDICT_API_URL` en `.env`. Para ver cómo
 responde el agente cuando falla la predicción, poner
 `PREDICT_API_URL=http://127.0.0.1:9` y reiniciar la API.
+
+## Despliegue en un servidor
+
+Con Docker, contraseña y HTTPS: [`docs/despliegue.md`](docs/despliegue.md).
 
 ## Pruebas
 
