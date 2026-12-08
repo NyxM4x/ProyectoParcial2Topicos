@@ -31,11 +31,14 @@ class Alert:
         id: identificador del borrador.
         text: mensaje que se enviaría.
         status: pendiente, enviada o rechazada.
+        image: captura JPEG en base64 que se enviaría con el texto; None si
+            no hay.
     """
 
     id: str
     text: str
     status: str = "pendiente"
+    image: str | None = None
 
     def to_dict(self) -> dict:
         """Versión serializable para la web."""
