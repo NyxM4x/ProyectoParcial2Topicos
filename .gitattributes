@@ -1,0 +1,2 @@
+# Los scripts de shell necesitan fin de línea de Linux.
+*.sh text eol=lf
