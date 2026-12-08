@@ -156,3 +156,19 @@ si algo cambia, actualizar esta sección en el mismo PR.
   comprobar que las salidas no incluyan rutas absolutas de la máquina local.
 - No afirmar métricas que no se hayan medido: las cifras del plan son
   estimaciones, no resultados del proyecto.
+
+## Proyecto final individual (desde el 7 dic 2026)
+
+Las secciones anteriores describen el proyecto grupal base. En este
+repositorio (`NyxM4x/ProyectoParcial2Topicos`) el trabajo es individual:
+agregar un agente de IA según el enunciado del proyecto final.
+
+- **Agente:** `agent/` y `api/agent_routes.py`; pestaña
+  `frontend/src/tabs/AgenteTab.vue`. Patrones: Tool use y Human in the loop.
+- **Decisiones:** Ollama local con `qwen2.5:3b`, alertas de texto por Telegram,
+  envío solo con aprobación humana.
+- **Informe:** `docs/informe-agente.md`. La matriz se regenera con
+  `scripts/run_agent_cases.py`; no editar `docs/evidencias/` a mano.
+- **Claves:** solo en `.env`, que no se sube.
+- **Pendiente:** probar el envío real a Telegram y confirmar la fecha de
+  entrega.

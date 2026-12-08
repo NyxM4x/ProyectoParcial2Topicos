@@ -28,6 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from api import model_loader
+from api.agent_routes import router as agent_router
 from api.modes import MODES, get_mode, mode_status
 from src.models.model import MODEL_NAMES
 from api.schemas import (
@@ -102,6 +103,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Agente de revisión de incidentes (/agent/...). Usa /predict como herramienta.
+app.include_router(agent_router)
 
 
 @app.exception_handler(RequestValidationError)

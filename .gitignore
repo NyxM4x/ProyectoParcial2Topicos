@@ -251,3 +251,6 @@ frontend/.npm-cache/
 
 # El frontend tiene su propio src/lib (no es la carpeta lib/ de Python)
 !frontend/src/lib/
+
+# Registro de ejecucion del agente (puede contener lo que escribe la persona)
+logs/

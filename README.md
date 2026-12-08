@@ -1,35 +1,137 @@
-# Detector de Comportamiento Sospechoso en Cámaras de Seguridad
+# Vigía: revisión de videos de seguridad con un agente de IA
 
-Proyecto académico (Tópicos y Programación Avanzada, UAGRM, 8vo semestre):
-sistema que analiza fragmentos de video de cámaras de seguridad y clasifica
-si contienen comportamiento sospechoso (peleas, forcejeos, asaltos) o
-actividad normal.
+Proyecto final individual de Tópicos y Programación Avanzada (UAGRM). Un
+agente de IA usa el clasificador de video del primer parcial como herramienta,
+decide qué hacer con cada solicitud y, si hay un tramo sospechoso, prepara una
+alerta de Telegram que **solo se envía cuando una persona la aprueba**.
 
-## Stack
+- **Versión base:** [`ary10220/Security`](https://github.com/ary10220/Security),
+  rama `main`, commit `0bd7507` (etiqueta `base-primer-parcial` en este
+  repositorio). Ese trabajo fue grupal; su autoría se conserva en el historial.
+- **Informe del agente:** [`docs/informe-agente.md`](docs/informe-agente.md)
+  (diagrama, patrones, pruebas y uso de IA).
+- **Informe del clasificador:** [`docs/informe.md`](docs/informe.md).
 
-- **Modelo:** MobileNetV2 pre-entrenado (ImageNet) como extractor de
-  features + BiLSTM para la componente temporal. Transfer learning.
-- **Entrenamiento:** PyTorch 2.3, torchvision.
-- **Preprocesamiento:** OpenCV + NumPy. Se extraen 16 frames espaciados
-  uniformemente por clip.
-- **Backend:** FastAPI + Uvicorn.
-- **Frontend:** Vue 3 + Vite.
+## Instalación
 
-## Estructura del repo
+Requisitos: Python, Node.js, [Ollama](https://ollama.com) y, para descargar los
+pesos desde la terminal, [GitHub CLI](https://cli.github.com).
+
+La instalación se probó desde un clon nuevo en Windows con Python 3.14 y
+Node 24. Con Python 3.10 a 3.12 no se probó para este proyecto final.
+
+```bash
+git clone https://github.com/NyxM4x/ProyectoParcial2Topicos.git
+cd ProyectoParcial2Topicos
+
+python -m venv .venv
+.venv\Scripts\activate                    # Linux/macOS: source .venv/bin/activate
+
+# Ejecutar solo UNA de las dos líneas, según la versión de Python
+pip install -r requirements-py314.txt     # Python 3.14
+# pip install -r requirements.txt         # Python 3.10 a 3.12
+
+# Pesos del clasificador (no están en git)
+gh release download modelos-2026-11-02 --repo ary10220/Security --dir artifacts --pattern "model_mobilenet_lstm.pt" --pattern "model_interior.pt" --pattern "model_exterior.pt"
+
+# Modelo de lenguaje local, gratuito (1,9 GB)
+ollama pull qwen2.5:3b
+
+cd frontend
+npm ci
+cd ..
+```
+
+Sin GitHub CLI, los `.pt` se bajan a mano desde
+[la página del release](https://github.com/ary10220/Security/releases/tag/modelos-2026-11-02)
+y se copian en `artifacts/`.
+
+## Configuración
+
+Copiar `.env.example` como `.env`. Sin cambios, el agente usa Ollama local.
+`.env` está en `.gitignore`: **las claves nunca se suben**.
+
+### Alertas por Telegram
+
+1. En Telegram, abrir `@BotFather`, enviar `/newbot` y seguir los pasos.
+2. Pegar el token en `TELEGRAM_BOT_TOKEN` dentro de `.env`.
+3. Escribirle cualquier mensaje al bot recién creado.
+4. Ejecutar `python scripts/telegram_chat_id.py` y copiar la línea que muestra
+   en `.env`.
+5. Reiniciar la API.
+
+Solo se envía texto (nombre del archivo, tramos y puntuaciones), nunca imágenes.
+
+## Ejecución
+
+```bash
+# Terminal 1: API (puerto 8000)
+uvicorn api.main:app --port 8000
+
+# Terminal 2: web
+cd frontend
+npm run dev
+```
+
+Abrir http://localhost:5173/#agente. La primera respuesta tarda más porque
+Ollama carga el modelo.
+
+Si la API usa otro puerto, ajustar `PREDICT_API_URL` en `.env`. Para ver cómo
+responde el agente cuando falla la predicción, poner
+`PREDICT_API_URL=http://127.0.0.1:9` y reiniciar la API.
+
+## Pruebas
+
+```bash
+pytest                                  # no necesita red ni pesos
+cd frontend && npm test && cd ..
+
+# Casos de la matriz, con el LLM y el clasificador reales
+python scripts/run_agent_cases.py --sospechoso ruta/V_50.mp4 --falsa-alarma ruta/NV_20.mp4
+```
+
+## Estructura
 
 ```
 .
-├── data/              # Datasets (contenido ignorado por git, ver data/README.md)
+├── agent/             # Agente: bucle, herramientas, límites, registro, Telegram
+├── api/               # Servicio FastAPI (/predict y /agent)
+├── frontend/          # Cliente Vue (pestaña Agente)
 ├── src/
-│   ├── preprocessing/ # Extraccion y normalizacion de frames
-│   └── models/        # Definicion del modelo y entrenamiento
-├── api/               # Servicio FastAPI
-├── frontend/          # Cliente Vue
-├── notebooks/         # Exploracion y prototipos
+│   ├── preprocessing/ # Extracción y normalización de frames
+│   └── models/        # Definición del modelo y entrenamiento
+├── scripts/           # Casos de prueba, chat_id de Telegram y utilidades
 ├── tests/             # pytest
-├── artifacts/         # Pesos entrenados (ignorados por git)
-└── docs/              # Documentacion adicional
+├── notebooks/         # Exploración y prototipos
+├── artifacts/         # Métricas; los pesos .pt se descargan aparte
+├── data/              # Datasets (ignorados por git, ver data/README.md)
+└── docs/              # Informes y evidencias
 ```
+
+El registro de ejecución del agente se escribe en `logs/agent.jsonl`.
+
+## API
+
+Documentación interactiva en http://localhost:8000/docs.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/health` | Estado de la API, si hay modelo entrenado (`model_loaded`) y `device` |
+| GET | `/modes` | Modos disponibles: peleas, interior y exterior |
+| GET | `/metrics` | Métricas de test de `artifacts/metrics_<modelo>.json` |
+| POST | `/predict` | Video en el campo `file` (+ `threshold` y `mode` opcionales): veredicto y tramos de 2 s |
+| POST | `/predict/batch` | Hasta 20 videos |
+| POST | `/predict/clip` | Igual que `/predict`, solo entre `start_sec` y `end_sec` |
+| GET | `/preprocessing_demo?video_id=...` | Los 16 frames extraídos de un video ya analizado |
+| GET | `/agent/status` | Modelo de lenguaje en uso y si Telegram está configurado |
+| POST | `/agent/chat` | `message` (+ `file` y `session_id` opcionales): el agente decide qué hacer |
+| POST | `/agent/alerts/{id}` | Aprobar (con o sin correcciones) o rechazar una alerta |
+
+- Sin un checkpoint válido, `/predict` responde 503: no se predice con pesos
+  aleatorios.
+- `/predict` rechaza con 400 un video vacío, que no sea `.mp4`/`.avi`/`.mov` o
+  un umbral fuera de [0, 1]; con 413 uno de más de 100 MB o 2 minutos; con 415
+  un cuerpo que no sea multipart.
 
 ## Notebooks
 
@@ -37,72 +139,17 @@ actividad normal.
 |---|---|
 | `01_explore_dataset.ipynb` | Metadatos de un video y muestreo de 16 frames. |
 | `02_eda_datasets.ipynb` | EDA de los datasets: clases, integridad, duración, fps, resolución. Necesita los videos en `data/raw/`. |
-| `03_comparar_frames.ipynb` | Comparación de 8, 16 y 32 frames (cobertura y costo). Lee la tabla que genera el 02 en `data/processed/`, así que se ejecuta después. |
+| `03_comparar_frames.ipynb` | Comparación de 8, 16 y 32 frames (cobertura y costo). Se ejecuta después del 02. |
 
-## Instalación
+## Autoría
 
-> _Pendiente de completar en la fase 2._
-
-Pasos aproximados:
-
-```bash
-# 1. Clonar
-git clone <url-del-repo>
-cd security
-
-# 2. Entorno virtual
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# Linux / macOS:
-source .venv/bin/activate
-
-# 3. Dependencias
-pip install -r requirements.txt
-```
-
-> **Versión de Python:** usar 3.10–3.12. `requirements.txt` fija
-> `torch==2.3.1`, que no tiene instalador para Python 3.13/3.14. Con una versión
-> más nueva de Python hay que instalar un torch más reciente (en la máquina de
-> Grageda, con Python 3.14 y torch 2.14 en CPU, los tests pasan).
-
-Para los notebooks de EDA hacen falta los videos en `data/raw/` (ver
-[`data/README.md`](data/README.md)) y ejecutarlos en orden: 02 y luego 03.
-
-## API
-
-```bash
-uvicorn api.main:app --reload
-```
-
-Abrir http://localhost:8000/docs para probar los endpoints desde el navegador.
-
-| Método | Ruta | Qué hace |
-|---|---|---|
-| GET | `/health` | Estado de la API, si hay modelo entrenado (`model_loaded`) y `device` |
-| GET | `/metrics` | Métricas de test de `artifacts/metrics_<modelo>.json` |
-| POST | `/predict` | Video en el campo `file` (+ `threshold` opcional): veredicto y timeline por tramos de 2 s |
-| POST | `/predict/clip` | Igual, solo entre `start_sec` y `end_sec` |
-| GET | `/preprocessing_demo?video_id=...` | Los 16 frames extraídos de un video ya analizado, en base64 |
-
-- Carga `artifacts/model_mobilenet_lstm.pt` (otro modelo con `MODEL_NAME=resnet_lstm`).
-  Si no existe, arranca con pesos random y `/health` responde `model_loaded: false`.
-- Rechaza con 400 un video vacío, que no sea `.mp4`/`.avi`/`.mov` o un umbral fuera de
-  [0, 1]; con 413 uno de más de 100 MB o 2 minutos; con 415 un cuerpo que no sea multipart.
-
-## Equipo
-
-Ver [`CONTRIBUCIONES.md`](CONTRIBUCIONES.md) para el detalle del aporte
-de cada integrante.
-
-- P1 — Ariany Claure
-- P2 — Lorgio
-- P3 — Diego
-- P4 — Grageda
+El clasificador, la API de predicción y la web original son del grupo del
+primer parcial (Ariany Claure, Lorgio, Diego y Grageda). El agente es el
+proyecto final individual de Grageda. El detalle está en
+[`CONTRIBUCIONES.md`](CONTRIBUCIONES.md).
 
 ## Convenciones
 
 - Reglas de código, Git y commits en [`CLAUDE.md`](CLAUDE.md).
 - Commits en formato Conventional Commits (en español, título ≤60 chars).
-- Nunca pushear directo a `main`: siempre PR desde una rama `feat/*` o
-  `fix/*`.
+- Nunca pushear directo a `main`: siempre PR desde una rama `feat/*` o `fix/*`.
