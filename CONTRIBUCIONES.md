@@ -465,5 +465,19 @@ El código y los textos de esta rama se generaron con Claude Code a pedido de
 Grageda, que decidió el repositorio, el modelo de lenguaje gratuito y las
 alertas por Telegram.
 
-Pendiente de mi parte: crear el bot y probar el envío real, revisar el código
-para poder explicarlo y preparar la defensa.
+El 8 de diciembre creé el bot y probé el envío real: aprobé una alerta y llegó
+a Telegram.
+
+Rama `feat/vigilancia-camaras`:
+
+- **Carpeta de cámaras** (`agent/watcher.py`, `agent/inbox.py`,
+  `frontend/src/components/CameraInbox.vue`): los videos se analizan solos y
+  las alertas esperan aprobación.
+- **Repreguntas** sobre el último análisis (`consultar_analisis`).
+- **Alerta redactada por el código**, sin texto libre del modelo.
+- **Pruebas** (`tests/test_agent_camaras.py`) y documentación.
+
+También generado con Claude Code a pedido de Grageda, que pidió automatizar el
+trabajo manual y eligió una carpeta por cámara.
+
+Pendiente de mi parte: revisar el código para poder explicarlo.

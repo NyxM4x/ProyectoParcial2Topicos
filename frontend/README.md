@@ -2,7 +2,7 @@
 
 Dashboard con seis pestañas: Analizar, Agente, Lote, Métricas, Datos e Historial. La API FastAPI debe estar iniciada en `localhost:8000`.
 
-La pestaña Agente (`src/tabs/AgenteTab.vue`, en `http://localhost:5173/#agente`) permite conversar con el agente, adjuntar un video y aprobar, corregir o rechazar la alerta que proponga. Además de la API necesita el modelo de lenguaje; la instalación está en el [README principal](../README.md).
+La pestaña Agente (`src/tabs/AgenteTab.vue`, en `http://localhost:5173/#agente`) permite conversar con el agente, adjuntar un video y aprobar, corregir o rechazar la alerta que proponga. Arriba muestra la bandeja de cámaras (`src/components/CameraInbox.vue`): los videos que llegan por carpeta, con reproductor y las mismas decisiones; se actualiza cada 5 segundos. Además de la API necesita el modelo de lenguaje; la instalación está en el [README principal](../README.md).
 
 ## Cómo correrlo
 
@@ -50,7 +50,7 @@ El cliente del dashboard está en `src/composables/useApi.js`.
 
 `GET /health` informa si hay un checkpoint cargado. `GET /preprocessing_demo?video_id=...` devuelve los 16 frames del video analizado.
 
-La pestaña Agente usa `GET /agent/status`, `POST /agent/chat` y `POST /agent/alerts/{id}`.
+La pestaña Agente usa `GET /agent/status`, `POST /agent/chat`, `POST /agent/alerts/{id}`, `GET /agent/inbox`, `POST /agent/inbox/{id}` y `GET /agent/inbox/{id}/video`.
 
 ## Pendiente (no definido por el plan o el equipo)
 

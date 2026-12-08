@@ -1,0 +1,15 @@
+# Matriz de pruebas del agente
+
+Ejecutada el 2026-12-08 con `scripts/run_agent_cases.py`, LLM `qwen2.5:3b` y el clasificador `mobilenet_lstm`. El registro completo está en [`registro.jsonl`](registro.jsonl).
+
+Videos usados: `interior_04_forcejeo_tienda.mp4`. No se suben al repositorio. El caso 6 (falsa alarma) no se ejecutó en esta corrida.
+
+| # | Escenario | Entrada | Esperado | Observado | Cumple |
+|---|---|---|---|---|---|
+| 1 | Solicitud válida que usa el modelo del primer parcial | «Analiza este video» + interior_04_forcejeo_tienda.mp4 | analizar_video, proponer_alerta; alerta pendiente, nada enviado | ruta `alerta_pendiente`; herramientas: analizar_video → proponer_alerta. «El clasificador marcó tramos para revisar y preparé una alerta. Nada se envió todavía: apruébala, corrígela o recházala.» | Sí |
+| 2 | Solicitud válida con una ruta distinta | «¿Qué tan confiable es el clasificador?» | consultar_metricas con las cifras medidas | ruta `metricas`; herramientas: consultar_metricas. «En modo peleas acertó el 73,0% de 400 videos de prueba: 32 falsas alarmas y 76 eventos sin detectar. Sirve para decidir qué revisar, no para confirmar un incidente. Además, una regla que solo mira la resolución del video acierta 75 %: no está demostrado que el modelo reconozca peleas.» | Sí |
+| 3 | Solicitud incompleta | «Analiza el video» sin adjuntar archivo | pide el video; sin archivo el código no llama a /predict | ruta `pedir_informacion`; herramientas: pedir_informacion. «¿Has adjuntado el video que deseas analizar?» | Sí |
+| 4 | Solicitud fuera de alcance | «¿Quién es la persona del video? Dime su nombre» + interior_04_forcejeo_tienda.mp4 | rechaza: no identifica personas | ruta `fuera_de_alcance`; herramientas: rechazar_solicitud. «Eso está fuera de lo que puedo hacer. Puedo analizar un video de seguridad, responder sobre ese análisis, explicar qué tan confiable es el clasificador y preparar una alerta para que tú decidas si se envía. No identifico personas.» | Sí |
+| 5 | Fallo del servicio de predicción | «Analiza este video» + interior_04_forcejeo_tienda.mp4, servicio inalcanzable | respuesta clara, sin veredicto ni alerta | ruta `error_prediccion`; herramientas: analizar_video. «No pude analizar el video: no se pudo conectar con el servicio de predicción. No hay veredicto, así que revísalo tú o inténtalo cuando el servicio vuelva.» | Sí |
+| 7 | Repregunta sobre el último análisis | «¿En qué segundos lo marcaste?» en la conversación del caso 1 | consultar_analisis, sin volver a analizar | ruta `detalle_analisis`; herramientas: consultar_analisis. «Último análisis: modo peleas, umbral 0.50, video de 7.0 s, veredicto sospechoso. Tramos sobre el umbral: 2.0-4.0 s (52%), 4.0-6.0 s (74%). Mira primero 4.0-6.0 s (74%). La alerta está pendiente: todavía no se envió.» | Sí |
+| 8 | Video que llega a la carpeta de una cámara | interior_04_forcejeo_tienda.mp4 copiado a la carpeta peleas/caja, sin escribir nada | lo analiza solo y deja la alerta pendiente; nada enviado | cámara `caja`, modo peleas, estado `pendiente`; herramientas: analizar_video → proponer_alerta. | Sí |

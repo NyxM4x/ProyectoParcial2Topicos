@@ -3,7 +3,9 @@
 Proyecto final individual de Tópicos y Programación Avanzada (UAGRM). Un
 agente de IA usa el clasificador de video del primer parcial como herramienta,
 decide qué hacer con cada solicitud y, si hay un tramo sospechoso, prepara una
-alerta de Telegram que **solo se envía cuando una persona la aprueba**.
+alerta de Telegram que **solo se envía cuando una persona la aprueba**. Se usa
+de dos formas: escribiéndole en la web o dejando videos en la carpeta de una
+cámara, que el agente analiza solo.
 
 - **Versión base:** [`ary10220/Security`](https://github.com/ary10220/Security),
   rama `main`, commit `0bd7507` (etiqueta `base-primer-parcial` en este
@@ -63,7 +65,30 @@ Copiar `.env.example` como `.env`. Sin cambios, el agente usa Ollama local.
    en `.env`.
 5. Reiniciar la API.
 
-Solo se envía texto (nombre del archivo, tramos y puntuaciones), nunca imágenes.
+Solo se envía texto (cámara, nombre del archivo, tramos y puntuaciones), nunca
+imágenes.
+
+### Carpeta de cámaras
+
+Con `WATCH_DIR=entrada` en `.env` (viene así en `.env.example`), la API revisa
+esa carpeta. El modo se define una sola vez, por el lugar donde cada cámara
+deja sus videos:
+
+```
+entrada/
+├── peleas/<cámara>/video.mp4
+├── interior/<cámara>/video.mp4
+├── exterior/<cámara>/video.mp4
+├── recibidos/      # aquí se mueven los videos que ya tomó
+└── bandeja.json    # estado de cada video; sobrevive a un reinicio
+```
+
+La subcarpeta de la cámara es opcional. Cada video pasa por el mismo agente que
+el chat y, si es sospechoso, queda en la **bandeja de cámaras** de la pestaña
+Agente, donde se mira y se aprueba, corrige o rechaza. Si el modelo o el
+servicio de predicción están caídos, el video queda en cola y se reintenta.
+`entrada/` no se sube a git. Usar una sola API a la vez sobre la carpeta; los
+videos de `recibidos/` no se borran solos.
 
 ## Ejecución
 
@@ -94,7 +119,8 @@ python scripts/run_agent_cases.py --sospechoso ruta/V_50.mp4 --falsa-alarma ruta
 ```
 
 El script de la matriz levanta su propia API (puertos 8010 y 8011), requiere
-Ollama y los pesos, y reescribe `docs/evidencias/`. `V_50.mp4` (carpeta
+Ollama y los pesos, y escribe en `docs/evidencias/` o en la carpeta que indique
+`--salida`. Sin `--falsa-alarma` omite el caso 6. `V_50.mp4` (carpeta
 `Violence`) y `NV_20.mp4` (carpeta `NonViolence`) son del dataset
 [Real Life Violence Situations](https://www.kaggle.com/datasets/mohamedmustafa/real-life-violence-situations-dataset).
 No se incluyen en el repositorio; la licencia y la cita están en
@@ -104,7 +130,7 @@ No se incluyen en el repositorio; la licencia y la cita están en
 
 ```
 .
-├── agent/             # Agente: bucle, herramientas, límites, registro, Telegram
+├── agent/             # Agente: bucle, herramientas, límites, registro, cámaras, Telegram
 ├── api/               # Servicio FastAPI (/predict y /agent)
 ├── frontend/          # Cliente Vue (pestaña Agente)
 ├── src/
@@ -136,6 +162,9 @@ Documentación interactiva en http://localhost:8000/docs.
 | GET | `/agent/status` | Modelo de lenguaje en uso y si Telegram está configurado |
 | POST | `/agent/chat` | `message` (+ `file` y `session_id` opcionales): el agente decide qué hacer |
 | POST | `/agent/alerts/{id}` | Aprobar (con o sin correcciones) o rechazar una alerta |
+| GET | `/agent/inbox` | Videos llegados por la carpeta de cámaras y su estado |
+| POST | `/agent/inbox/{id}` | Aprobar o rechazar la alerta de un video de cámara |
+| GET | `/agent/inbox/{id}/video` | El video, para mirarlo antes de decidir |
 
 - Sin un checkpoint válido, `/predict` responde 503: no se predice con pesos
   aleatorios.
