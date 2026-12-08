@@ -3,7 +3,8 @@
 Proyecto final individual de Tópicos y Programación Avanzada (UAGRM). Un
 agente de IA usa el clasificador de video del primer parcial como herramienta,
 decide qué hacer con cada solicitud y, si hay un tramo sospechoso, prepara una
-alerta de Telegram que **solo se envía cuando una persona la aprueba**. Se usa
+alerta de Telegram con una captura, que **solo se envía cuando una persona la
+aprueba**. Se usa
 de dos formas: escribiéndole en la web o dejando videos en la carpeta de una
 cámara, que el agente analiza solo.
 
@@ -65,8 +66,11 @@ Copiar `.env.example` como `.env`. Sin cambios, el agente usa Ollama local.
    en `.env`.
 5. Reiniciar la API.
 
-Solo se envía texto (cámara, nombre del archivo, tramos y puntuaciones), nunca
-imágenes.
+La alerta lleva el texto (cámara, nombre del archivo, tramos y puntuaciones) y
+una captura: el frame central del tramo con mayor puntuación. La captura se ve
+en la web antes de decidir y solo sale al aprobar; el video nunca se envía.
+Como puede mostrar personas, usar un chat privado y tener permiso para
+compartir esas imágenes.
 
 ### Carpeta de cámaras
 

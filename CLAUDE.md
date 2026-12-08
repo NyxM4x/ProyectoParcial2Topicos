@@ -171,8 +171,9 @@ agregar un agente de IA según el enunciado del proyecto final.
 - **Sensibilidad del modelo:** cambiar herramientas o instrucciones alteró
   decisiones de `qwen2.5:3b` que antes funcionaban. Tras cualquier cambio así,
   repetir `scripts/run_agent_cases.py` además de `pytest`.
-- **Decisiones:** Ollama local con `qwen2.5:3b`, alertas de texto por Telegram,
-  envío solo con aprobación humana.
+- **Decisiones:** Ollama local con `qwen2.5:3b`; alerta por Telegram con texto
+  y una captura (`agent/snapshot.py`), nunca el video; envío solo con
+  aprobación humana.
 - **Informe:** `docs/informe-agente.md`. La matriz se regenera con
   `scripts/run_agent_cases.py`; no editar `docs/evidencias/` a mano.
 - **Claves:** solo en `.env`, que no se sube.
