@@ -32,7 +32,7 @@ pip install -r requirements-py314.txt     # Python 3.14
 # pip install -r requirements.txt         # Python 3.10 a 3.12
 
 # Pesos del clasificador (no están en git)
-gh release download modelos-2026-11-02 --repo ary10220/Security --dir artifacts --pattern "model_mobilenet_lstm.pt" --pattern "model_interior.pt" --pattern "model_exterior.pt"
+gh release download modelos-2026-11-02 --repo NyxM4x/ProyectoParcial2Topicos --dir artifacts --pattern "model_mobilenet_lstm.pt" --pattern "model_interior.pt" --pattern "model_exterior.pt"
 
 # Modelo de lenguaje local, gratuito (1,9 GB)
 ollama pull qwen2.5:3b
@@ -43,8 +43,11 @@ cd ..
 ```
 
 Sin GitHub CLI, los `.pt` se bajan a mano desde
-[la página del release](https://github.com/ary10220/Security/releases/tag/modelos-2026-11-02)
-y se copian en `artifacts/`.
+[la página del release](https://github.com/NyxM4x/ProyectoParcial2Topicos/releases/tag/modelos-2026-11-02)
+y se copian en `artifacts/`. Son una copia de los que publicó el grupo en
+[`ary10220/Security`](https://github.com/ary10220/Security/releases/tag/modelos-2026-11-02).
+Los modos `interior` y `exterior` se entrenaron con datos de licencia
+**no comercial** (CC BY-NC 4.0).
 
 ## Configuración
 
@@ -89,6 +92,13 @@ cd frontend && npm test && cd ..
 # Casos de la matriz, con el LLM y el clasificador reales
 python scripts/run_agent_cases.py --sospechoso ruta/V_50.mp4 --falsa-alarma ruta/NV_20.mp4
 ```
+
+El script de la matriz levanta su propia API (puertos 8010 y 8011), requiere
+Ollama y los pesos, y reescribe `docs/evidencias/`. `V_50.mp4` (carpeta
+`Violence`) y `NV_20.mp4` (carpeta `NonViolence`) son del dataset
+[Real Life Violence Situations](https://www.kaggle.com/datasets/mohamedmustafa/real-life-violence-situations-dataset).
+No se incluyen en el repositorio; la licencia y la cita están en
+[`data/README.md`](data/README.md).
 
 ## Estructura
 
