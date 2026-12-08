@@ -44,7 +44,11 @@ class Alert:
 
 @dataclass
 class Session:
-    """Estado de una conversación."""
+    """Estado de una conversación.
+
+    Los videos que llegan por carpeta usan una sesión propia, con camera y
+    forced_mode definidos por la carpeta.
+    """
 
     id: str
     folder: Path
@@ -53,6 +57,9 @@ class Session:
     video_name: str = ""
     analysis: dict | None = None
     alert: Alert | None = None
+    camera: str = ""
+    forced_mode: str | None = None  # si está, manda sobre lo que pida el modelo
+    retryable_failure: bool = False  # el último fallo de predicción puede pasar solo
 
     def attach_video(self, source: BinaryIO, filename: str, max_bytes: int) -> None:
         """Guarda un video nuevo y descarta lo calculado sobre el anterior.

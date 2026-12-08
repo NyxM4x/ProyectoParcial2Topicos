@@ -19,7 +19,7 @@ from agent.logbook import Logbook
 from agent.predictor import PredictionClient, PredictionError
 from agent.sessions import Alert, Session
 from agent.telegram import TelegramError
-from agent.tools import MAX_TEXT, TOOL_NAMES, TOOLS, parse_mode, parse_threshold
+from agent.tools import MAX_TEXT, TOOL_NAMES, parse_mode, parse_threshold, tools_for
 
 MAX_ALERT_CHARS = 1500
 
@@ -35,9 +35,19 @@ Reglas:
 
 Estado actual: {state}"""
 
-CAPABILITIES = ("Puedo analizar un video de seguridad, explicar qué tan confiable es el "
-                "clasificador y preparar una alerta para que tú decidas si se envía. "
-                "No identifico personas.")
+# Se añade solo cuando ya hay un análisis. La redacción se eligió probando con
+# qwen2.5:3b: sin la última frase, al re-analizar omitía el modo.
+FOLLOW_UP_RULE = (
+    "\n\nYa hay un análisis de este video. Para cualquier pregunta sobre él (segundos, "
+    "puntuación, modo, resultado o si se envió la alerta) llama a consultar_analisis aunque "
+    "creas saber la respuesta. Si piden identificar personas o algo ajeno, llama a "
+    "rechazar_solicitud. Lo que escribas sin herramienta no se muestra. Si piden analizar "
+    "otra vez, llama a analizar_video indicando siempre el argumento modo."
+)
+
+CAPABILITIES = ("Puedo analizar un video de seguridad, responder sobre ese análisis, explicar "
+                "qué tan confiable es el clasificador y preparar una alerta para que tú "
+                "decidas si se envía. No identifico personas.")
 OUT_OF_SCOPE = f"Eso está fuera de lo que puedo hacer. {CAPABILITIES}"
 
 
@@ -141,26 +151,60 @@ def describe_metrics(metrics: dict) -> str:
             f"{metrics['advertencia']}")
 
 
-def build_alert_text(video_name: str, analysis: dict, note: str) -> str:
+def _peak(analysis: dict) -> str:
+    """El tramo con mayor puntuación, que es el primero que conviene mirar."""
+    top = max(analysis["tramos_sobre_umbral"], key=lambda seg: seg["puntuacion"])
+    return f"{top['inicio_s']:.1f}-{top['fin_s']:.1f} s ({top['puntuacion']:.0%})"
+
+
+def describe_detail(analysis: dict, alert: Alert | None) -> str:
+    """Responde repreguntas sobre el último análisis, sin volver a procesarlo.
+
+    Args:
+        analysis: resumen de summarize_prediction.
+        alert: borrador asociado a ese análisis, si existe.
+
+    Returns:
+        Texto para la persona, armado solo con datos guardados.
+    """
+    header = (f"Último análisis: modo {analysis['modo']}, umbral {analysis['umbral']:.2f}, "
+              f"video de {analysis['duracion_s']:.1f} s, veredicto {analysis['veredicto']}.")
+    if analysis["tramos_sobre_umbral"]:
+        segments = (f"Tramos sobre el umbral: {_ranges(analysis)}. "
+                    f"Mira primero {_peak(analysis)}.")
+    else:
+        segments = (f"Ningún tramo pasó el umbral; la puntuación máxima fue "
+                    f"{analysis['puntuacion_maxima']:.0%}.")
+    status = {
+        None: "No hay alerta preparada.",
+        "pendiente": "La alerta está pendiente: todavía no se envió.",
+        "enviada": "La alerta ya se envió.",
+        "rechazada": "La alerta se rechazó: no se envió.",
+    }[alert.status if alert else None]
+    return f"{header} {segments} {status}"
+
+
+def build_alert_text(video_name: str, analysis: dict, camera: str = "") -> str:
     """Redacta la alerta con las cifras del clasificador, no del modelo de lenguaje.
 
     Args:
         video_name: nombre del archivo analizado.
-        analysis: resumen de summarize_prediction.
-        note: frase libre escrita por el modelo.
+        analysis: resumen de summarize_prediction, con tramos sobre el umbral.
+        camera: carpeta de origen; vacía si el video se subió en el chat.
 
     Returns:
         Texto que la persona puede corregir antes de aprobar.
     """
-    lines = [
-        "🚨 Vigía: video para revisar",
+    lines = ["🚨 Vigía: video para revisar"]
+    if camera:
+        lines.append(f"Cámara: {camera}")
+    lines += [
         f"Video: {video_name}",
         f"Modo: {analysis['modo']} · umbral {analysis['umbral']:.2f}",
         f"Tramos marcados: {_ranges(analysis)}",
+        f"Revisar primero: {_peak(analysis)}",
+        "Es una sugerencia automática: una persona debe mirar el video.",
     ]
-    if note:
-        lines.append(f"Nota del asistente: {note}")
-    lines.append("Es una sugerencia automática: una persona debe mirar el video.")
     return "\n".join(lines)
 
 
@@ -223,19 +267,35 @@ class Agent:
         """
         state = ("hay un video adjunto." if session.video_path
                  else "NO hay ningún video adjunto.")
-        messages = [{"role": "system", "content": SYSTEM_PROMPT.format(state=state)},
-                    *session.history,
+        prompt, history = SYSTEM_PROMPT, session.history
+        has_analysis = session.analysis is not None
+        if has_analysis:
+            state += " Ese video ya fue analizado."
+            prompt += FOLLOW_UP_RULE
+            # Sin historial: con respuestas anteriores a la vista, el modelo
+            # contestaba de memoria en texto, que no se muestra. El estado y
+            # consultar_analisis le dan el contexto.
+            history = []
+        tools = tools_for(has_analysis)
+        messages = [{"role": "system", "content": prompt.format(state=state)},
+                    *history,
                     {"role": "user", "content": message}]
         analyzed: dict | None = None
         metrics: dict | None = None
+        consulted = False
 
         # Una vuelta extra para que el modelo responda tras la última herramienta.
         for _ in range(self.max_tool_calls + 1):
-            answer = self.llm.chat(messages, TOOLS)
+            answer = self.llm.chat(messages, tools)
             if not answer.tool_calls:
                 # Si hubo herramientas, la respuesta sale de sus datos reales.
                 if analyzed:
                     return AgentReply("analisis", describe_analysis(analyzed), analysis=analyzed)
+                if consulted:
+                    # Sin "analysis": no es un análisis nuevo y la web no debe
+                    # dar por reemplazada la alerta pendiente.
+                    return AgentReply("detalle_analisis",
+                                      describe_detail(session.analysis, session.alert))
                 if metrics:
                     return AgentReply("metricas", describe_metrics(metrics))
                 # Sin herramientas no hay datos que lo respalden: se responde
@@ -263,6 +323,8 @@ class Agent:
                     analyzed = session.analysis
                 elif call.name == "consultar_metricas" and "error" not in result:
                     metrics = result
+                elif call.name == "consultar_analisis" and "error" not in result:
+                    consulted = True
                 messages.append({"role": "tool", "tool_call_id": call.id,
                                  "content": json.dumps(result, ensure_ascii=False)})
         return self._limit_reached(session, analyzed)
@@ -309,18 +371,25 @@ class Agent:
         """Clasifica el video con el servicio del primer parcial."""
         if not session.video_path:
             return {"error": "no hay video adjunto; usa pedir_informacion"}, None
-        mode = parse_mode(args.get("modo"))
-        threshold = parse_threshold(args.get("umbral"))
+        if session.forced_mode:
+            # Video de una cámara: el modo y el umbral los fija la carpeta, no
+            # el modelo, para que cada cámara se evalúe siempre igual.
+            mode, threshold = session.forced_mode, parse_threshold(None)
+        else:
+            mode = parse_mode(args.get("modo"))
+            threshold = parse_threshold(args.get("umbral"))
+        session.retryable_failure = False
         try:
             prediction = self.predictor.predict(
                 session.video_path, session.video_name, mode, threshold)
         except PredictionError as exc:
             # Sin clasificación no se deja que el modelo improvise un veredicto.
+            session.retryable_failure = exc.retryable
             self.logbook.write(session.id, "error", origen="prediccion", detalle=str(exc))
             result = {"error": str(exc)}
             return result, AgentReply(
                 "error_prediccion",
-                f"No pude analizar el video: {exc}. No hay veredicto, así que revísalo "
+                f"No pude analizar el video: {str(exc).rstrip('.')}. No hay veredicto, así que revísalo "
                 "tú o inténtalo cuando el servicio vuelva.",
             )
         session.analysis = summarize_prediction(prediction, mode)
@@ -354,14 +423,41 @@ class Agent:
             "advertencia": warning,
         }, None
 
+    def _tool_consultar_analisis(self, session: Session, args: dict) -> tuple[dict, AgentReply | None]:
+        """Devuelve el último análisis guardado, para responder repreguntas."""
+        if not session.analysis:
+            return {"error": "todavía no hay un análisis: si hay video usa analizar_video; "
+                             "si no, pedir_informacion"}, None
+        alert = session.alert.status if session.alert else "sin alerta"
+        return {**session.analysis, "alerta": alert}, None
+
+    def draft_alert(self, session: Session) -> Alert:
+        """Deja en la sesión un borrador pendiente a partir del análisis.
+
+        No envía nada: el único envío está en decide_alert.
+
+        Args:
+            session: sesión con un análisis sospechoso.
+
+        Returns:
+            El borrador creado.
+
+        Raises:
+            ValueError: si no hay un análisis sospechoso.
+        """
+        if not session.analysis or session.analysis["veredicto"] != "sospechoso":
+            raise ValueError("no hay un análisis sospechoso: no corresponde alertar")
+        text = build_alert_text(session.video_name, session.analysis, session.camera)
+        session.alert = Alert(id=uuid.uuid4().hex[:12], text=text)
+        return session.alert
+
     def _tool_proponer_alerta(self, session: Session, args: dict) -> tuple[dict, AgentReply | None]:
         """Crea el borrador y pausa: no envía nada (Human in the loop)."""
-        if not session.analysis or session.analysis["veredicto"] != "sospechoso":
-            return {"error": "no hay un análisis sospechoso: no corresponde alertar"}, None
-        note = str(args.get("nota", "")).strip()[:MAX_TEXT]
-        text = build_alert_text(session.video_name, session.analysis, note)
-        session.alert = Alert(id=uuid.uuid4().hex[:12], text=text)
-        result = {"estado": "pendiente de aprobación", "alerta_id": session.alert.id}
+        try:
+            alert = self.draft_alert(session)
+        except ValueError as exc:
+            return {"error": str(exc)}, None
+        result = {"estado": "pendiente de aprobación", "alerta_id": alert.id}
         return result, AgentReply(
             "alerta_pendiente",
             "El clasificador marcó tramos para revisar y preparé una alerta. Nada se "

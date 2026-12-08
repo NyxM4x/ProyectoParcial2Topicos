@@ -15,6 +15,17 @@ import httpx
 class PredictionError(RuntimeError):
     """El servicio de predicción no pudo dar un resultado."""
 
+    def __init__(self, message: str, retryable: bool = False) -> None:
+        """Guarda si tiene sentido volver a intentarlo.
+
+        Args:
+            message: qué pasó.
+            retryable: True si el servicio está caído o con un error propio;
+                False si rechazó el video, que no mejorará al reintentar.
+        """
+        super().__init__(message)
+        self.retryable = retryable
+
 
 class PredictionClient:
     """Llama al servicio de predicción existente."""
@@ -47,13 +58,16 @@ class PredictionClient:
             response = httpx.request(method, f"{self.base_url}{path}",
                                      timeout=self.timeout, **kwargs)
         except httpx.HTTPError as exc:
-            raise PredictionError("no se pudo conectar con el servicio de predicción") from exc
+            raise PredictionError("no se pudo conectar con el servicio de predicción",
+                                  retryable=True) from exc
         try:
             body = response.json()
         except ValueError as exc:
-            raise PredictionError(f"el servicio respondió {response.status_code}") from exc
+            raise PredictionError(f"el servicio respondió {response.status_code}",
+                                  retryable=response.status_code >= 500) from exc
         if response.status_code >= 400:
-            raise PredictionError(str(body.get("detail") or response.status_code))
+            raise PredictionError(str(body.get("detail") or response.status_code),
+                                  retryable=response.status_code >= 500)
         return body
 
     def predict(self, video_path: Path, filename: str, mode: str, threshold: float) -> dict:

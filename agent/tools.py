@@ -54,12 +54,14 @@ TOOLS = [
         {"modo": _MODE},
         ["modo"],
     ),
+    # Sin texto libre a propósito: el modelo decide SI alertar y el código redacta
+    # la alerta con las cifras reales (un modelo pequeño escribía con errores).
     _tool(
         "proponer_alerta",
         "Prepara un borrador de alerta que una persona aprobará o rechazará. Úsala solo "
         "después de un análisis con veredicto sospechoso.",
-        {"nota": {"type": "string", "description": "Una frase para quien revise."}},
-        ["nota"],
+        {},
+        [],
     ),
     _tool(
         "pedir_informacion",
@@ -76,7 +78,30 @@ TOOLS = [
     ),
 ]
 
-TOOL_NAMES = tuple(tool["function"]["name"] for tool in TOOLS)
+# Solo se ofrece cuando ya hay un análisis. Ofrecerla siempre cambiaba otras
+# decisiones de qwen2.5:3b: dejaba de rechazar y de elegir el modo.
+FOLLOW_UP_TOOL = _tool(
+    "consultar_analisis",
+    "Devuelve el último análisis ya hecho: en qué segundos, con qué puntuación, en "
+    "qué modo y si la alerta se envió. Úsala para preguntas sobre ese resultado; no "
+    "vuelve a analizar el video.",
+    {},
+    [],
+)
+
+TOOL_NAMES = tuple(tool["function"]["name"] for tool in [*TOOLS, FOLLOW_UP_TOOL])
+
+
+def tools_for(has_analysis: bool) -> list[dict]:
+    """Herramientas que se le ofrecen al modelo según el estado.
+
+    Args:
+        has_analysis: si la conversación ya tiene un análisis.
+
+    Returns:
+        Las definiciones a enviar en este turno.
+    """
+    return [*TOOLS, FOLLOW_UP_TOOL] if has_analysis else TOOLS
 
 
 def parse_mode(value: object) -> str:
