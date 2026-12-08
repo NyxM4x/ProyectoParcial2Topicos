@@ -1,8 +1,8 @@
 """Herramientas que el modelo de lenguaje puede pedir (patrón Tool use).
 
-Esta lista es todo lo que el agente puede hacer. No existe una herramienta que
-envíe mensajes: el envío a Telegram solo ocurre cuando una persona aprueba
-(patrón Human in the loop).
+Esta lista es todo lo que el modelo puede pedir. No existe una herramienta que
+envíe mensajes: el envío a Telegram ocurre cuando una persona aprueba (patrón
+Human in the loop) o, solo para cámaras y si se activó, por una regla del código.
 """
 
 from __future__ import annotations

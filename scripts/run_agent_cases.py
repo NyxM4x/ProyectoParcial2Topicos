@@ -54,7 +54,8 @@ def server(port: int, predict_url: str, log: Path, watch_dir: str = "") -> Itera
     """
     env = {**os.environ, "PREDICT_API_URL": predict_url, "AGENT_LOG_PATH": str(log),
            "TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": "",
-           "WATCH_DIR": watch_dir, "WATCH_SECONDS": "1"}
+           "WATCH_DIR": watch_dir, "WATCH_SECONDS": "1",
+           "WATCH_AUTO_SEND_THRESHOLD": ""}
     process = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "api.main:app", "--port", str(port),
          "--log-level", "warning"], cwd=ROOT, env=env)

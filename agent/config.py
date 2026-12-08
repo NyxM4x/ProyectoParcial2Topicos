@@ -31,6 +31,8 @@ class Settings:
         log_path: archivo JSONL con el registro de ejecución.
         watch_dir: carpeta de cámaras que se vigila; None la desactiva.
         watch_seconds: cada cuántos segundos se revisa.
+        watch_auto_send_threshold: puntuación desde la que la alerta de un video
+            de cámara se envía sin esperar a una persona; None lo desactiva.
     """
 
     llm_base_url: str
@@ -44,11 +46,27 @@ class Settings:
     log_path: Path
     watch_dir: Path | None = None
     watch_seconds: float = 5.0
+    watch_auto_send_threshold: float | None = None
 
     @property
     def telegram_ready(self) -> bool:
         """True si hay token y chat: sin ambos no se puede enviar."""
         return bool(self.telegram_token and self.telegram_chat_id)
+
+
+def _auto_send_threshold(raw: str) -> float | None:
+    """Lee el umbral de envío automático; vacío lo deja apagado.
+
+    Raises:
+        ValueError: fuera de 0.5 a 1. Por debajo de 0.5, el umbral del
+            clasificador, se enviaría todo video sospechoso sin mirarlo.
+    """
+    if not raw.strip():
+        return None
+    value = float(raw)
+    if not 0.5 <= value <= 1.0:
+        raise ValueError("WATCH_AUTO_SEND_THRESHOLD debe estar entre 0.5 y 1, o vacío")
+    return value
 
 
 def load_settings() -> Settings:
@@ -64,6 +82,8 @@ def load_settings() -> Settings:
         # Una ruta relativa parte de la raíz del proyecto; una absoluta se respeta.
         watch_dir=ROOT / watch if watch else None,
         watch_seconds=max(1.0, float(os.environ.get("WATCH_SECONDS", "5"))),
+        watch_auto_send_threshold=_auto_send_threshold(
+            os.environ.get("WATCH_AUTO_SEND_THRESHOLD", "")),
         llm_base_url=os.environ.get("LLM_BASE_URL", "http://localhost:11434/v1").rstrip("/"),
         llm_model=os.environ.get("LLM_MODEL", "qwen2.5:3b"),
         llm_api_key=os.environ.get("LLM_API_KEY", ""),

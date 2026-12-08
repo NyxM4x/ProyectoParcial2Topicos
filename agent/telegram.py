@@ -1,7 +1,8 @@
 """Envío de alertas con la API de bots de Telegram.
 
 Sale de la máquina el texto de la alerta y, si la hay, una captura del video.
-Nunca el video, y nada antes de que una persona apruebe.
+Nunca el video. Solo se llama cuando una persona aprueba o, si se activó, con
+las alertas de cámara que pasan el umbral de envío automático.
 """
 
 from __future__ import annotations
