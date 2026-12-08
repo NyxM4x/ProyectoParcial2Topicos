@@ -54,5 +54,13 @@ export function useApi() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: sessionId, decision, text }),
       }),
+    agentInbox: () => request('/agent/inbox'),
+    agentInboxDecide: (itemId, decision, text) =>
+      request(`/agent/inbox/${encodeURIComponent(itemId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, text }),
+      }),
+    agentInboxVideoUrl: (itemId) => `${API_URL}/agent/inbox/${encodeURIComponent(itemId)}/video`,
   }
 }

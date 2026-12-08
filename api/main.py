@@ -29,6 +29,7 @@ from fastapi.responses import JSONResponse
 
 from api import model_loader
 from api.agent_routes import router as agent_router
+from api.agent_routes import start_watcher
 from api.modes import MODES, get_mode, mode_status
 from src.models.model import MODEL_NAMES
 from api.schemas import (
@@ -83,10 +84,14 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Carga el modelo al arrancar, no en la primera prediccion.
 
     Asi el primer usuario no espera la carga y, si el checkpoint falta, el
-    aviso aparece en la consola apenas se levanta uvicorn.
+    aviso aparece en la consola apenas se levanta uvicorn. Si hay carpeta de
+    cámaras configurada, también empieza a vigilarla.
     """
     model_loader.load_model()
+    watcher = start_watcher()
     yield
+    if watcher:
+        watcher.stop()
 
 
 app = FastAPI(

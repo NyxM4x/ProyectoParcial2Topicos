@@ -254,3 +254,6 @@ frontend/.npm-cache/
 
 # Registro de ejecucion del agente (puede contener lo que escribe la persona)
 logs/
+
+# Carpeta de camaras: videos de vigilancia y su bandeja, nunca al repositorio
+entrada/

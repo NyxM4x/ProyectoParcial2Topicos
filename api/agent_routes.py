@@ -13,19 +13,23 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from agent import telegram
 from agent.config import Settings, load_settings
 from agent.core import MAX_ALERT_CHARS, Agent, AlertAlreadyDecided, AlertNotFound
+from agent.inbox import Inbox
 from agent.llm import LLMClient
 from agent.logbook import Logbook
 from agent.predictor import PredictionClient
 from agent.sessions import SessionStore, VideoTooLarge
+from agent.watcher import CameraWatcher
 
 MAX_MESSAGE_CHARS = 1000
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # el mismo tope que /predict
 ALLOWED_EXTENSIONS = (".mp4", ".avi", ".mov")
+MEDIA_TYPES = {".mp4": "video/mp4", ".mov": "video/quicktime", ".avi": "video/x-msvideo"}
 
 router = APIRouter(prefix="/agent", tags=["agente"])
 
@@ -37,6 +41,7 @@ class Runtime:
     settings: Settings
     agent: Agent
     store: SessionStore
+    inbox: Inbox | None = None  # solo si hay carpeta de cámaras
 
 
 @lru_cache(maxsize=1)
@@ -52,7 +57,22 @@ def get_runtime() -> Runtime:
         logbook=Logbook(settings.log_path),
         max_tool_calls=settings.max_tool_calls,
     )
-    return Runtime(settings, agent, SessionStore())
+    inbox = Inbox(settings.watch_dir) if settings.watch_dir else None
+    return Runtime(settings, agent, SessionStore(), inbox)
+
+
+def start_watcher() -> CameraWatcher | None:
+    """Arranca la vigilancia de la carpeta de cámaras, si está configurada.
+
+    Returns:
+        El vigilante en marcha, o None si WATCH_DIR está vacío.
+    """
+    if load_settings().watch_dir is None:
+        return None
+    runtime = get_runtime()
+    watcher = CameraWatcher(runtime.inbox, runtime.agent, runtime.settings.watch_seconds)
+    watcher.start()
+    return watcher
 
 
 class AlertDecision(BaseModel):
@@ -129,3 +149,49 @@ def decide(alert_id: str, body: AlertDecision,
     except telegram.TelegramError as exc:
         raise HTTPException(502, f"No se envió: {exc}. La alerta sigue pendiente.") from exc
     return alert.to_dict()
+
+
+class InboxDecision(BaseModel):
+    """Decisión sobre la alerta de un video de cámara."""
+
+    decision: Literal["aprobar", "rechazar"]
+    text: str | None = Field(None, max_length=MAX_ALERT_CHARS)
+
+
+@router.get("/inbox")
+def inbox(runtime: Runtime = Depends(get_runtime)) -> dict:
+    """Videos llegados por la carpeta de cámaras, el más nuevo primero."""
+    if runtime.inbox is None:
+        return {"activa": False, "carpeta": None, "items": []}
+    # Solo el nombre de la carpeta: la ruta completa no le sirve a la web.
+    return {"activa": True, "carpeta": runtime.inbox.root.name, "items": runtime.inbox.items()}
+
+
+@router.post("/inbox/{item_id}")
+def decide_inbox(item_id: str, body: InboxDecision,
+                 runtime: Runtime = Depends(get_runtime)) -> dict:
+    """Aprueba o rechaza la alerta de un video de cámara.
+
+    Errores: 404 si no existe, 409 si ya se decidió, 502 si Telegram falla.
+    """
+    if runtime.inbox is None:
+        raise HTTPException(404, "La vigilancia de cámaras está desactivada.")
+    try:
+        return runtime.inbox.decide(item_id, body.decision, body.text, runtime.agent)
+    except AlertNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except AlertAlreadyDecided as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except telegram.TelegramError as exc:
+        raise HTTPException(502, f"No se envió: {exc}. La alerta sigue pendiente.") from exc
+
+
+@router.get("/inbox/{item_id}/video")
+def inbox_video(item_id: str, runtime: Runtime = Depends(get_runtime)) -> FileResponse:
+    """El video de un elemento, para mirarlo antes de decidir."""
+    path = runtime.inbox.video_path(item_id) if runtime.inbox else None
+    if path is None:
+        raise HTTPException(404, "No hay video para ese elemento.")
+    return FileResponse(path, media_type=MEDIA_TYPES.get(path.suffix, "application/octet-stream"))
