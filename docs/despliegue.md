@@ -15,7 +15,11 @@ Levanta tres servicios con Docker Compose:
   80 y 443 abiertos.
 - No hace falta GPU.
 
-<!-- medidas -->
+> **Estado: todavía no se ha construido ni probado con Docker.** Falta ejecutar
+> los contenedores en Linux antes de darlo por bueno.
+
+El consumo de memoria y disco no está medido. Como estimación para elegir
+servidor: 8 GB de RAM y 20 GB de disco libre.
 
 ## Pasos
 
